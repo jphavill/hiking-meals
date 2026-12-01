@@ -1,0 +1,49 @@
+name: hiking-meals
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${HIKING_DB_USER:-hiking}
+      POSTGRES_PASSWORD: ${HIKING_DB_PASSWORD:?Set HIKING_DB_PASSWORD in .env}
+      POSTGRES_DB: ${HIKING_DB_NAME:-hiking_meals}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgresql+psycopg://${HIKING_DB_USER:-hiking}:${HIKING_DB_PASSWORD:?Set HIKING_DB_PASSWORD}@postgres:5432/${HIKING_DB_NAME:-hiking_meals}
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+  frontend:
+    build: {context: ./frontend, target: production}
+    restart: unless-stopped
+  frontend-test:
+    build: {context: ./frontend, target: test}
+    profiles: [test]
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    ports: ["${HIKING_BIND:-127.0.0.1}:${HIKING_PORT:-8004}:80"]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro]
+    depends_on:
+      backend: {condition: service_healthy}
+      frontend: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1/api/health]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+volumes:
+  postgres_data:

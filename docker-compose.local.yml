@@ -1,0 +1,47 @@
+name: hiking-meals-local
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${HIKING_DB_USER:-hiking}
+      POSTGRES_PASSWORD: ${HIKING_DB_PASSWORD:-hiking-local}
+      POSTGRES_DB: ${HIKING_DB_NAME:-hiking_meals}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./backend
+    init: true
+    environment:
+      DATABASE_URL: postgresql+psycopg://${HIKING_DB_USER:-hiking}:${HIKING_DB_PASSWORD:-hiking-local}@postgres:5432/${HIKING_DB_NAME:-hiking_meals}
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    volumes: [./backend:/app]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  frontend:
+    build: {context: ./frontend, target: dev}
+    command: sh -c "npm ci --no-audit --no-fund && exec npm start"
+    volumes: [./frontend:/app, frontend_node_modules:/app/node_modules]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:4200/]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  caddy:
+    image: caddy:2.9-alpine
+    ports: ["${HIKING_BIND:-127.0.0.1}:${HIKING_PORT:-8004}:80"]
+    volumes: [./Caddyfile.local:/etc/caddy/Caddyfile:ro]
+    depends_on:
+      backend: {condition: service_healthy}
+      frontend: {condition: service_healthy}
+volumes:
+  postgres_data:
+  frontend_node_modules:
