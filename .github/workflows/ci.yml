@@ -28,14 +28,20 @@ jobs:
       - run: cd frontend && npm ci && npm run lint && npm test && npm run build
   e2e:
     runs-on: ubuntu-latest
+    env:
+      TAIL_IP: 127.0.0.1
+      APP_PORT: '8004'
+      POSTGRES_USER: hiking
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: hiking_meals
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: '22', cache: npm, cache-dependency-path: frontend/package-lock.json}
-      - run: docker compose -f docker-compose.local.yml up -d --build --wait
+      - run: docker compose -f compose.standard.yml up -d --build --wait
       - run: cd frontend && npm ci && npx playwright install --with-deps chromium && npm run e2e
       - if: always()
-        run: docker compose -f docker-compose.local.yml logs --no-color
+        run: docker compose -f compose.standard.yml logs --no-color
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: playwright-results, path: frontend/test-results, retention-days: 7}
