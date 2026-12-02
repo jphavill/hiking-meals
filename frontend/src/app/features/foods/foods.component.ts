@@ -7,6 +7,15 @@ import { ApiService, errorMessage } from '../../core/services/api.service';
 import { Food, Page } from '../../core/models/models';
 import { normalizeFood, nutrientFields } from '../../shared/utils/food-form';
 
+const foodColumns = [
+  {label: 'Food', sort: 'name'},
+  {label: 'kcal', sort: 'kcal_per_serving'},
+  {label: 'P / C / F', sort: 'macros_per_serving'},
+  {label: 'kcal / g', sort: 'kcal_per_100g'},
+  {label: 'Serving', sort: 'serving_g'},
+] as const;
+type FoodSort = typeof foodColumns[number]['sort'];
+
 @Component({standalone: true, imports: [AmountInput, FormsModule, ReactiveFormsModule, AmountPipe],
   styles: [`
     .food-fields {
@@ -22,8 +31,24 @@ import { normalizeFood, nutrientFields } from '../../shared/utils/food-form';
     .food-fields .food-name {
       width: 200px;
     }
-    .sort-direction {
-      min-width: 42px;
+    .sortable-heading {
+      padding: 0;
+    }
+    .sortable-heading button {
+      width: 100%;
+      padding: 12px;
+      background: transparent;
+      color: inherit;
+      font-weight: inherit;
+      text-align: inherit;
+      text-transform: inherit;
+      white-space: nowrap;
+    }
+    .sortable-heading button:hover {
+      background: #e3eade;
+    }
+    .sort-arrow {
+      margin-inline-start: 4px;
     }
     .delete-food {
       display: inline-grid;
@@ -42,18 +67,22 @@ import { normalizeFood, nutrientFields } from '../../shared/utils/food-form';
   `],
   template: `<div class="toolbar"><div><h1>Food library</h1><p>Your trail staples, with nutrition you trust.</p></div><button (click)="edit()">+ Add food</button></div>
     @if(error){<p class="error" role="alert">{{error}}</p>}
-    <div class="row"><input aria-label="Search foods" placeholder="Search foods…" [(ngModel)]="query" (input)="load()">
-    <button type="button" class="toggle" [attr.aria-pressed]="perServing" (click)="perServing=!perServing; offset=0; load()">{{perServing ? 'Per serving' : 'Per 100 g'}}</button>
-    <select aria-label="Sort foods" [(ngModel)]="sort" (change)="load()"><option value="name">Name</option><option value="kcal_per_100g">Calories</option><option value="protein_per_100g">Protein</option></select>
-    <button type="button" class="secondary sort-direction" aria-label="Descending sort order" [attr.aria-pressed]="descending"
-      (click)="descending=!descending; offset=0; load()"><span aria-hidden="true">{{descending ? '↓' : '↑'}}</span></button></div>
+    <div class="row"><input aria-label="Search foods" placeholder="Search foods…" [(ngModel)]="query" (input)="offset=0; load()"></div>
     @if(editing){<form [formGroup]="form" (ngSubmit)="save()"><h2>{{editingId ? 'Edit' : 'New'}} food</h2><p>Enter calories and nutrients for one serving.</p><div class="food-fields">
       <label class="food-name">Name<input formControlName="name" required></label>
       <label>Serving weight (g)<input type="number" formControlName="serving_g" min="0.00000001" step="any"></label>
       @for(field of fields; track field; let i=$index){<label>{{labels[i]}}<input type="number" [formControlName]="field" min="0" step="any" placeholder="Unknown"></label>}
       </div><label>Notes<textarea formControlName="notes"></textarea></label><p class="muted">Blank means unknown. Labeled calories are preserved; macros only supply calories if no label value exists.</p>
       <div class="row"><button [disabled]="form.invalid || busy">Save food</button><button type="button" class="secondary" (click)="editing=false">Cancel</button></div></form>}
-    <div class="table-wrap panel"><table><thead><tr><th>Food</th><th>kcal / {{perServing ? 'serving' : '100 g'}}</th><th>P / C / F / {{perServing ? 'serving' : '100 g'}}</th><th>kcal / g</th><th>Serving</th><th></th></tr></thead><tbody>
+    <div class="table-wrap panel"><table><thead><tr>
+      @for(column of columns; track column.sort) {
+        <th scope="col" class="sortable-heading" [attr.aria-sort]="sort === column.sort ? (descending ? 'descending' : 'ascending') : null">
+          <button type="button" (click)="sortBy(column.sort)">{{column.label}}@if(sort === column.sort) {
+            <span class="sort-arrow" aria-hidden="true">{{descending ? '↓' : '↑'}}</span>
+          }</button>
+        </th>
+      }
+      <th scope="col" aria-label="Actions"></th></tr></thead><tbody>
       @for(food of foods; track food.id){<tr><td><button class="secondary" (click)="edit(food)">{{food.name}}</button></td>
       <td>{{display(food, fields[0]) | amount}}</td><td>{{display(food, fields[1]) | amount}} / {{display(food, fields[2]) | amount}} / {{display(food, fields[3]) | amount}}</td>
       <td>{{food.kcal_per_100g === null ? '—' : (density(food) | amount)}}</td><td>{{food.serving_g | amount:'—'}} g</td><td><button type="button" class="delete-food" [attr.aria-label]="'Delete ' + food.name" title="Delete food"
@@ -62,18 +91,25 @@ import { normalizeFood, nutrientFields } from '../../shared/utils/food-form';
       <div class="toolbar"><button class="secondary" [disabled]="offset===0" (click)="page(-1)">Previous</button><span>{{offset + 1}}–{{offset + foods.length}} of {{total}}</span><button class="secondary" [disabled]="offset+foods.length>=total" (click)="page(1)">Next</button></div></div>`})
 export class FoodsComponent implements OnInit {
   api = inject(ApiService); fb = inject(FormBuilder); foods: Food[] = []; total=0; offset=0;
-  query=''; sort='name'; descending=true; error=''; editing=false; editingId: number | null=null; busy=false; perServing=false;
+  query=''; sort: FoodSort='name'; descending=true; error=''; editing=false; editingId: number | null=null; busy=false;
+  columns = foodColumns;
   fields = nutrientFields; labels=['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Sodium (mg)'];
   form = this.fb.group({name: ['', Validators.required], serving_g: [null as number | null, Validators.required], kcal_per_100g: [null as number | null], protein_per_100g: [null as number | null], carbs_per_100g: [null as number | null], fat_per_100g: [null as number | null], sodium_mg_per_100g: [null as number | null], notes: ['']});
   private request=0;
   ngOnInit(){void this.load();}
-  async load(){const token=++this.request; try{const p=await this.api.get<Page<Food>>(`/foods?q=${encodeURIComponent(this.query)}&sort=${this.perServing ? this.sort.replace("_per_100g", "_per_serving") : this.sort}&descending=${this.descending}&offset=${this.offset}`);if(token===this.request){this.foods=p.items;this.total=p.total;}}catch(e){this.error=errorMessage(e);}}
+  async load(){const token=++this.request; try{const p=await this.api.get<Page<Food>>(`/foods?q=${encodeURIComponent(this.query)}&sort=${this.sort}&descending=${this.descending}&offset=${this.offset}`);if(token===this.request){this.foods=p.items;this.total=p.total;}}catch(e){if(token===this.request){this.error=errorMessage(e);}}}
+  sortBy(column: FoodSort) {
+    this.descending = this.sort === column && !this.descending;
+    this.sort = column;
+    this.offset = 0;
+    void this.load();
+  }
   page(direction:number){this.offset=Math.max(0,this.offset+direction*50);void this.load();}
   density(food:Food){return Number(food.kcal_per_100g)/100;}
   original?: Food;
   display(food: Food, field: typeof nutrientFields[number]) {
-    if (food[field] == null || (this.perServing && food.serving_g == null)) return null;
-    return Number(food[field]) * (this.perServing ? Number(food.serving_g) / 100 : 1);
+    if (food[field] == null || food.serving_g == null) return null;
+    return Number(food[field]) * Number(food.serving_g) / 100;
   }
   edit(food?: Food) {
     this.editing = true;

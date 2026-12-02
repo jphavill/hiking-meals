@@ -35,11 +35,15 @@ def list_foods(db, q, sort, descending, limit, offset, archived):
     if q:
         query = query.where(Food.name.ilike(f"%{q}%"))
     total = db.scalar(select(func.count()).select_from(query.subquery()))
-    if sort.endswith("_per_serving"):
-        column = getattr(Food, sort.replace("_per_serving", "_per_100g")) * Food.serving_g / 100
+    if sort == "macros_per_serving":
+        columns = [nutrient * Food.serving_g / 100 for nutrient in
+                   (Food.protein_per_100g, Food.carbs_per_100g, Food.fat_per_100g)]
+    elif sort.endswith("_per_serving"):
+        columns = [getattr(Food, sort.replace("_per_serving", "_per_100g")) * Food.serving_g / 100]
     else:
-        column = getattr(Food, sort)
-    query = query.order_by(column.desc() if descending else column.asc(), Food.id).limit(limit).offset(offset)
+        columns = [getattr(Food, sort)]
+    ordering = [column.desc() if descending else column.asc() for column in columns]
+    query = query.order_by(*ordering, Food.id).limit(limit).offset(offset)
     return {"items": db.scalars(query).all(), "total": total, "limit": limit, "offset": offset}
 
 

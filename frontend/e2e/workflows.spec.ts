@@ -103,7 +103,7 @@ test('template UI creates independent days with distinct representative and aver
   const summary=await (await request.get(`api/trips/${id}/summary`)).json();expect(Number(summary.totals.kcal)).toBe(300);expect(Number(summary.daily_average.kcal)).toBe(150);expect(Number(summary.representative_day.totals.kcal)).toBe(100);
 });
 
-test('library display basis is independent of serving-size editing', async ({page, request}) => {
+test('library displays and edits nutrition per serving', async ({page, request}) => {
   const name = 'Serving label ' + Date.now();
   const response = await request.post('api/foods', {data: {
     name, serving_g: '20', nutrition_basis: 'serving',
@@ -113,12 +113,50 @@ test('library display basis is independent of serving-size editing', async ({pag
   await page.goto('foods');
   await page.getByLabel('Search foods').fill(name);
   const row = page.getByRole('row').filter({hasText: name});
-  await expect(row).toContainText('25.0 / 0 / 15.0');
-  await row.getByRole('button', {name}).click();
-  await expect(page.getByLabel('Protein (g)', {exact: true})).toHaveValue('5.0');
-  await page.getByRole('button', {name: 'Per 100 g', exact: true}).click();
   await expect(row).toContainText('5.0 / 0 / 3.0');
+  await row.getByRole('button', {name, exact: true}).click();
+  await expect(page.getByLabel('Protein (g)', {exact: true})).toHaveValue('5.0');
   await page.getByLabel('Protein (g)', {exact: true}).fill('4.5');
   await page.getByRole('button', {name: 'Save food'}).click();
   await expect(row).toContainText('4.5 / 0 / 3.0');
+});
+
+test('library sorts by the selected column and reverses on a second click', async ({page, request}) => {
+  const prefix = 'Sorting ' + Date.now();
+  const names = ['Alpha', 'Bravo', 'Charlie'].map(name => `${prefix} ${name}`);
+  const portions = [
+    {serving_g: 40, kcal_per_100g: 125, protein_per_100g: 5, carbs_per_100g: 10, fat_per_100g: 0},
+    {serving_g: 10, kcal_per_100g: 300, protein_per_100g: 20, carbs_per_100g: 10, fat_per_100g: 0},
+    {serving_g: 20, kcal_per_100g: 175, protein_per_100g: 15, carbs_per_100g: 0, fat_per_100g: 0},
+  ];
+  for (const [index, portion] of portions.entries()) {
+    const response = await request.post('api/foods', {data: {name: names[index], ...portion}});
+    expect(response.ok()).toBeTruthy();
+  }
+  await page.goto('foods');
+  await page.getByLabel('Search foods').fill(prefix);
+  const rows = page.getByRole('cell').getByRole('button', {name: new RegExp(`^${prefix}`)});
+  await expect(rows).toHaveText([names[2], names[1], names[0]]);
+
+  const ascendingOrders = [
+    ['Food', [0, 1, 2]],
+    ['kcal', [1, 2, 0]],
+    ['P / C / F', [1, 0, 2]],
+    ['kcal / g', [0, 2, 1]],
+    ['Serving', [1, 2, 0]],
+  ] as const;
+  for (const [label, order] of ascendingOrders) {
+    const button = page.getByRole('button', {name: label, exact: true});
+    const header = page.getByRole('columnheader').filter({has: button});
+    await button.click();
+    await expect(header).toHaveAttribute('aria-sort', 'ascending');
+    await expect(header).toContainText('↑');
+    await expect(rows).toHaveText(order.map(index => names[index]));
+
+    await button.click();
+    await expect(header).toHaveAttribute('aria-sort', 'descending');
+    await expect(header).toContainText('↓');
+    await expect(rows).toHaveText([...order].reverse().map(index => names[index]));
+    await expect(page.locator('th[aria-sort]')).toHaveCount(1);
+  }
 });
