@@ -10,7 +10,9 @@ import { normalizeFood, nutrientFields } from '../../shared/utils/food-form';
 const foodColumns = [
   {label: 'Food', sort: 'name'},
   {label: 'kcal', sort: 'kcal_per_serving'},
-  {label: 'P / C / F', sort: 'macros_per_serving'},
+  {label: 'Protein', sort: 'protein_per_serving'},
+  {label: 'Carbs', sort: 'carbs_per_serving'},
+  {label: 'Fats', sort: 'fat_per_serving'},
   {label: 'kcal / g', sort: 'kcal_per_100g'},
   {label: 'Serving', sort: 'serving_g'},
 ] as const;
@@ -31,8 +33,21 @@ type FoodSort = typeof foodColumns[number]['sort'];
     .food-fields .food-name {
       width: 200px;
     }
+    .foods-table {
+      min-width: 49rem;
+      table-layout: fixed;
+    }
+    .foods-table td {
+      overflow-wrap: anywhere;
+    }
     .sortable-heading {
       padding: 0;
+    }
+    .sortable-heading:not(:first-child) {
+      width: 6rem;
+    }
+    .food-actions {
+      width: 4.3rem;
     }
     .sortable-heading button {
       width: 100%;
@@ -48,7 +63,10 @@ type FoodSort = typeof foodColumns[number]['sort'];
       background: #e3eade;
     }
     .sort-arrow {
+      display: inline-block;
+      width: 1em;
       margin-inline-start: 4px;
+      text-align: center;
     }
     .delete-food {
       display: inline-grid;
@@ -74,25 +92,24 @@ type FoodSort = typeof foodColumns[number]['sort'];
       @for(field of fields; track field; let i=$index){<label>{{labels[i]}}<input type="number" [formControlName]="field" min="0" step="any" placeholder="Unknown"></label>}
       </div><label>Notes<textarea formControlName="notes"></textarea></label><p class="muted">Blank means unknown. Labeled calories are preserved; macros only supply calories if no label value exists.</p>
       <div class="row"><button [disabled]="form.invalid || busy">Save food</button><button type="button" class="secondary" (click)="editing=false">Cancel</button></div></form>}
-    <div class="table-wrap panel"><table><thead><tr>
+    <div class="table-wrap panel"><table class="foods-table"><thead><tr>
       @for(column of columns; track column.sort) {
         <th scope="col" class="sortable-heading" [attr.aria-sort]="sort === column.sort ? (descending ? 'descending' : 'ascending') : null">
-          <button type="button" (click)="sortBy(column.sort)">{{column.label}}@if(sort === column.sort) {
-            <span class="sort-arrow" aria-hidden="true">{{descending ? '↓' : '↑'}}</span>
-          }</button>
+          <button type="button" (click)="sortBy(column.sort)">{{column.label}}<span class="sort-arrow" aria-hidden="true">{{sort === column.sort ? (descending ? '↓' : '↑') : ''}}</span></button>
         </th>
       }
-      <th scope="col" aria-label="Actions"></th></tr></thead><tbody>
+      <th scope="col" class="food-actions" aria-label="Actions"></th></tr></thead><tbody>
       @for(food of foods; track food.id){<tr><td><button class="secondary" (click)="edit(food)">{{food.name}}</button></td>
-      <td>{{display(food, fields[0]) | amount}}</td><td>{{display(food, fields[1]) | amount}} / {{display(food, fields[2]) | amount}} / {{display(food, fields[3]) | amount}}</td>
+      @for(field of tableFields; track field){<td>{{display(food, field) | amount}}</td>}
       <td>{{food.kcal_per_100g === null ? '—' : (density(food) | amount)}}</td><td>{{food.serving_g | amount:'—'}} g</td><td><button type="button" class="delete-food" [attr.aria-label]="'Delete ' + food.name" title="Delete food"
         (click)="deleteFood(food)"><span aria-hidden="true">×</span></button></td></tr>}
-      @empty{<tr><td colspan="6">No foods yet. Add one or import a workbook.</td></tr>}</tbody></table>
+      @empty{<tr><td [attr.colspan]="columns.length + 1">No foods yet. Add one or import a workbook.</td></tr>}</tbody></table>
       <div class="toolbar"><button class="secondary" [disabled]="offset===0" (click)="page(-1)">Previous</button><span>{{offset + 1}}–{{offset + foods.length}} of {{total}}</span><button class="secondary" [disabled]="offset+foods.length>=total" (click)="page(1)">Next</button></div></div>`})
 export class FoodsComponent implements OnInit {
   api = inject(ApiService); fb = inject(FormBuilder); foods: Food[] = []; total=0; offset=0;
   query=''; sort: FoodSort='name'; descending=true; error=''; editing=false; editingId: number | null=null; busy=false;
   columns = foodColumns;
+  tableFields = nutrientFields.slice(0, 4);
   fields = nutrientFields; labels=['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Sodium (mg)'];
   form = this.fb.group({name: ['', Validators.required], serving_g: [null as number | null, Validators.required], kcal_per_100g: [null as number | null], protein_per_100g: [null as number | null], carbs_per_100g: [null as number | null], fat_per_100g: [null as number | null], sodium_mg_per_100g: [null as number | null], notes: ['']});
   private request=0;

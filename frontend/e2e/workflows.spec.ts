@@ -113,21 +113,24 @@ test('library displays and edits nutrition per serving', async ({page, request})
   await page.goto('foods');
   await page.getByLabel('Search foods').fill(name);
   const row = page.getByRole('row').filter({hasText: name});
-  await expect(row).toContainText('5.0 / 0 / 3.0');
+  const macros = row.getByRole('cell');
+  await expect(macros.nth(2)).toHaveText('5.0');
+  await expect(macros.nth(3)).toHaveText('0');
+  await expect(macros.nth(4)).toHaveText('3.0');
   await row.getByRole('button', {name, exact: true}).click();
   await expect(page.getByLabel('Protein (g)', {exact: true})).toHaveValue('5.0');
   await page.getByLabel('Protein (g)', {exact: true}).fill('4.5');
   await page.getByRole('button', {name: 'Save food'}).click();
-  await expect(row).toContainText('4.5 / 0 / 3.0');
+  await expect(macros.nth(2)).toHaveText('4.5');
 });
 
 test('library sorts by the selected column and reverses on a second click', async ({page, request}) => {
   const prefix = 'Sorting ' + Date.now();
   const names = ['Alpha', 'Bravo', 'Charlie'].map(name => `${prefix} ${name}`);
   const portions = [
-    {serving_g: 40, kcal_per_100g: 125, protein_per_100g: 5, carbs_per_100g: 10, fat_per_100g: 0},
-    {serving_g: 10, kcal_per_100g: 300, protein_per_100g: 20, carbs_per_100g: 10, fat_per_100g: 0},
-    {serving_g: 20, kcal_per_100g: 175, protein_per_100g: 15, carbs_per_100g: 0, fat_per_100g: 0},
+    {serving_g: 40, kcal_per_100g: 125, protein_per_100g: 5, carbs_per_100g: 10, fat_per_100g: 10},
+    {serving_g: 10, kcal_per_100g: 300, protein_per_100g: 10, carbs_per_100g: 30, fat_per_100g: 50},
+    {serving_g: 20, kcal_per_100g: 175, protein_per_100g: 15, carbs_per_100g: 8, fat_per_100g: 15},
   ];
   for (const [index, portion] of portions.entries()) {
     const response = await request.post('api/foods', {data: {name: names[index], ...portion}});
@@ -138,10 +141,17 @@ test('library sorts by the selected column and reverses on a second click', asyn
   const rows = page.getByRole('cell').getByRole('button', {name: new RegExp(`^${prefix}`)});
   await expect(rows).toHaveText([names[2], names[1], names[0]]);
 
+  const headerBounds = () => page.getByRole('columnheader').evaluateAll(headers => headers.map(header => {
+    const {x, width} = header.getBoundingClientRect();
+    return {x, width};
+  }));
+  const initialBounds = await headerBounds();
   const ascendingOrders = [
     ['Food', [0, 1, 2]],
     ['kcal', [1, 2, 0]],
-    ['P / C / F', [1, 0, 2]],
+    ['Protein', [1, 0, 2]],
+    ['Carbs', [2, 1, 0]],
+    ['Fats', [2, 0, 1]],
     ['kcal / g', [0, 2, 1]],
     ['Serving', [1, 2, 0]],
   ] as const;
@@ -152,11 +162,13 @@ test('library sorts by the selected column and reverses on a second click', asyn
     await expect(header).toHaveAttribute('aria-sort', 'ascending');
     await expect(header).toContainText('↑');
     await expect(rows).toHaveText(order.map(index => names[index]));
+    expect(await headerBounds()).toEqual(initialBounds);
 
     await button.click();
     await expect(header).toHaveAttribute('aria-sort', 'descending');
     await expect(header).toContainText('↓');
     await expect(rows).toHaveText([...order].reverse().map(index => names[index]));
+    expect(await headerBounds()).toEqual(initialBounds);
     await expect(page.locator('th[aria-sort]')).toHaveCount(1);
   }
 });
