@@ -28,16 +28,17 @@ def archive(db, model, record_id):
     return {"archived": True}
 
 
-def list_foods(db, q, category, sort, descending, limit, offset, archived):
+def list_foods(db, q, sort, descending, limit, offset, archived):
     query = select(Food)
     if not archived:
         query = query.where(Food.archived_at.is_(None))
     if q:
         query = query.where(Food.name.ilike(f"%{q}%"))
-    if category:
-        query = query.where(Food.category == category)
     total = db.scalar(select(func.count()).select_from(query.subquery()))
-    column = getattr(Food, sort)
+    if sort.endswith("_per_serving"):
+        column = getattr(Food, sort.replace("_per_serving", "_per_100g")) * Food.serving_g / 100
+    else:
+        column = getattr(Food, sort)
     query = query.order_by(column.desc() if descending else column.asc(), Food.id).limit(limit).offset(offset)
     return {"items": db.scalars(query).all(), "total": total, "limit": limit, "offset": offset}
 

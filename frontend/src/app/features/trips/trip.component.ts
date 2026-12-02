@@ -1,3 +1,4 @@
+import { AmountPipe } from '../../shared/utils/amount';
 import { Component, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -8,7 +9,7 @@ import { MealEditorComponent } from '../../shared/components/meal-editor.compone
 import { MetricsComponent } from '../../shared/components/metrics.component';
 import { TripChartsComponent } from './trip-charts.component';
 
-@Component({standalone:true,imports:[FormsModule,RouterLink,MealEditorComponent,MetricsComponent,TripChartsComponent],template:`@if(error){<p class="error" role="alert">{{error}}</p>}
+@Component({standalone:true,imports:[AmountPipe,FormsModule,RouterLink,MealEditorComponent,MetricsComponent,TripChartsComponent],template:`@if(error){<p class="error" role="alert">{{error}}</p>}
   @if(trip && draft){<div class="toolbar"><div><a routerLink="/">← All trips</a><h1>{{trip.name}}</h1><p>{{trip.start_date}} → {{trip.end_date}} · {{trip.days.length}} calendar days</p></div><div class="row no-print"><span class="pill" role="status">{{draft.status}}</span><button class="secondary" [disabled]="!draft.canUndo" (click)="draft.undo()">Undo</button><button (click)="draft.flush()" [disabled]="!draft.unsaved">Save now</button></div></div>
   @if(draft.status==='error'||draft.status==='conflict'){<div class="error" role="alert">{{saveError()}}<div class="row"><button (click)="draft.retry()" [disabled]="draft.status==='conflict'">Retry save</button><button class="secondary" (click)="exportDraft()">Download unsaved draft</button><button class="secondary" (click)="reload()">Reload server version</button></div></div>}
   <div class="tabs no-print">@for(t of ['Overview','Meal planner','Packing list','Notes'];track t){<button [class.active]="tab===t" (click)="tab=t">{{t}}</button>}</div>
@@ -17,14 +18,14 @@ import { TripChartsComponent } from './trip-charts.component';
     @if(summary){<app-metrics [values]="normalization==='representative_day' ? (summary.representative_day?.totals??null) : normalization==='daily_average' ? summary.daily_average : summary.totals"/>
     @if(normalization==='representative_day'&&!summary.representative_day){<p class="notice">No representative template was selected for this trip.</p>}
     <p class="muted">Average uses all {{summary.calendar_days}} inclusive calendar days; partial arrival/departure days each count as one. Representative-day metrics are a snapshot of the selected template, not the trip divided by its length. Refresh explicitly updates item and representative-day nutrition.</p>
-    <div class="panel"><h2>Weight boundaries</h2><p>Edible food: {{summary.totals.edible_g}} g · Packaging: {{summary.totals.packaging_g}} g · Water obtained on trail: {{summary.totals.water_g}} g (not included in food density).</p></div><app-trip-charts [summary]="summary" [foodAnalytics]="foodAnalytics"/>}
+    <div class="panel"><h2>Weight boundaries</h2><p>Edible food: {{summary.totals.edible_g | amount}} g · Packaging: {{summary.totals.packaging_g | amount}} g · Water obtained on trail: {{summary.totals.water_g | amount}} g (not included in food density).</p></div><app-trip-charts [summary]="summary" [foodAnalytics]="foodAnalytics"/>}
   }
   @if(tab==='Meal planner'){
     <div class="toolbar"><label>Planned day<select [ngModel]="selected?.id" (ngModelChange)="selectDay($event)">@for(d of trip.days;track d.id){<option [ngValue]="d.id">Day {{d.day_number}} · {{d.date}} {{d.label||''}}</option>}</select></label><button class="secondary" (click)="copy()" [disabled]="draft.unsaved">Copy meals to selected days…</button></div>
-    @if(copying){<div class="panel"><h2>Replace meals on selected days</h2>@for(d of trip.days;track d.id){@if(d.id!==selected?.id){<label class="row"><input type="checkbox" [checked]="copyTargets.has(d.id)" (change)="toggleTarget(d.id)"> Day {{d.day_number}} · {{d.date}}</label>}}<button (click)="commitCopy()" [disabled]="!copyTargets.size">Copy day</button></div>}
+    @if(copying){<div class="panel"><h2>Replace meals on selected days</h2>@for(d of trip.days;track d.id){@if(d.id!==selected?.id){<button type="button" class="toggle" [attr.aria-pressed]="copyTargets.has(d.id)" (click)="toggleTarget(d.id)">Day {{d.day_number}} · {{d.date}}</button>}}<button (click)="commitCopy()" [disabled]="!copyTargets.size">Copy day</button></div>}
     <app-meal-editor [meals]="draft.meals" [foods]="foods" [recipes]="recipes" (mutate)="mutate($event)"/>
   }
-  @if(tab==='Packing list'){<section class="panel"><h2>Packing list</h2><p>Consolidated ingredient quantities use the saved plan. Save edits before exporting.</p><div class="row"><a class="button" [href]="api.url('/export/trips/'+trip.id+'/packing-list.csv')">Download CSV</a><button class="secondary" (click)="print()">Print</button><button class="secondary" (click)="loadPacking()">Reload list</button></div><div class="table-wrap"><table><thead><tr><th>Food</th><th>Grams</th><th>Servings</th><th>kcal</th><th>Meals</th></tr></thead><tbody>@for(row of packing;track $index){<tr><td>{{row['name']}}</td><td>{{row['quantity_g']}}</td><td>{{row['servings']??'Unknown'}}</td><td>{{row['kcal']??'Unknown'}}</td><td>{{row['allocation_text']}}</td></tr>}</tbody></table></div></section>}
+  @if(tab==='Packing list'){<section class="panel"><h2>Packing list</h2><p>Consolidated ingredient quantities use the saved plan. Save edits before exporting.</p><div class="row"><a class="button" [href]="api.url('/export/trips/'+trip.id+'/packing-list.csv')">Download CSV</a><button class="secondary" (click)="print()">Print</button><button class="secondary" (click)="loadPacking()">Reload list</button></div><div class="table-wrap"><table><thead><tr><th>Food</th><th>Grams</th><th>Servings</th><th>kcal</th><th>Meals</th></tr></thead><tbody>@for(row of packing;track $index){<tr><td>{{row['name']}}</td><td>{{row['quantity_g'] | amount}}</td><td>{{row['servings'] | amount}}</td><td>{{row['kcal'] | amount}}</td><td>{{row['allocation_text']}}</td></tr>}</tbody></table></div></section>}
   @if(tab==='Notes'){<section class="panel"><h2>Trip details & post-trip review</h2><div class="form-grid"><label>Trip name<input [(ngModel)]="tripName"></label><label>Status<select [(ngModel)]="tripStatus"><option value="planned">Planned</option><option value="completed">Completed</option><option value="archived">Archived</option></select></label></div><label>Notes<textarea [(ngModel)]="notes"></textarea></label><button (click)="saveNotes()" [disabled]="draft.unsaved||!tripName.trim()">Save trip details</button><p class="muted">Review notes are retained as reference. Actual consumption tracking is intentionally not implemented.</p></section>
   @if(selected){<section class="panel"><h2>Day {{selected.day_number}} details</h2><div class="form-grid"><label>Day label<input [(ngModel)]="dayLabel"></label><label>Calorie target<input type="number" min="0" [(ngModel)]="dayTarget"></label></div><label>Day notes<textarea [(ngModel)]="dayNotes"></textarea></label><button (click)="saveDay()" [disabled]="draft.unsaved">Save day details</button></section>}}
   }@else{<p>Loading trip…</p>}`})
@@ -32,7 +33,7 @@ export class TripComponent implements OnInit,OnDestroy {
   api=inject(ApiService);route=inject(ActivatedRoute);trip?:Trip;summary?:Summary;draft?:DraftStore;selected?:Day;foods:Food[]=[];recipes:Recipe[]=[];
   error='';tab='Overview';normalization='totals';notes='';copying=false;copyTargets=new Set<number>();packing:Record<string,unknown>[]=[];private summaryRequest=0;
   tripName='';tripStatus='planned';dayLabel='';dayNotes='';dayTarget:number|null=null;
-  foodAnalytics:{density_scatter:Record<string,unknown>[];by_category:Record<string,unknown>[]}={density_scatter:[],by_category:[]};
+  foodAnalytics:{density_scatter:Record<string,unknown>[]}={density_scatter:[]};
   ngOnInit(){void this.load();}
   ngOnDestroy(){this.draft?.dispose();}
   @HostListener('window:beforeunload',['$event']) beforeUnload(event:BeforeUnloadEvent){if(this.hasUnsaved()){event.preventDefault();event.returnValue='';}}

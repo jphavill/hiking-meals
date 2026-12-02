@@ -96,7 +96,7 @@ Use PostgreSQL `NUMERIC` and Python `Decimal` for nutrient and weight calculatio
 
 | Table | Main fields / responsibility |
 |---|---|
-| `foods` | id, name, brand, category, serving_g, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, sodium_mg_per_100g, notes, archived_at |
+| `foods` | id, name, brand, serving_g, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, sodium_mg_per_100g, notes, archived_at |
 | `recipes` | id, name, description, default_portion_g, notes, archived_at |
 | `recipe_ingredients` | id, recipe_id, food_id, quantity_g, sort_order |
 | `day_templates` | id, name, description, target_kcal, target_protein_g, target_carbs_g, target_fat_g |
@@ -189,7 +189,7 @@ Tabs or sections for Overview, Meal Planner, Packing List and Notes. Day selecto
 
 ### Food library (`/foods`)
 
-Searchable, sortable table with category, kcal/100g, macros, kcal/g and serving size. Create/edit/archive forms; display nutrition per 100g or per serving.
+Searchable, sortable table with kcal/100g, macros, kcal/g and serving size. Create/edit/archive forms; display nutrition per 100g or per serving.
 
 ### Recipes (`/recipes`)
 
@@ -235,7 +235,7 @@ Use ECharts for:
 - Calories and food weight per day across the trip.
 - Calorie density scatter: food weight versus kcal/g; clicking a point selects the food.
 - Remaining carried food weight after each day.
-- Food category contribution and cross-trip comparisons.
+- Cross-trip comparisons.
 
 Packing list: consolidate food quantities across days; expand recipe ingredients for shopping/packing; keep recipes as logical items in the planner. Include grams, servings, calories, optional packaging weight, and meal allocation. Provide CSV and print-friendly export, plus JSON trip export.
 

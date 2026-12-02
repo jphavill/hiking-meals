@@ -1,25 +1,26 @@
+import { AmountInput } from '../utils/amount-input';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DecimalPipe } from '@angular/common';
+import { AmountPipe } from '../utils/amount';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { Food, Meal, MealItem, Recipe } from '../../core/models/models';
 import { keyed } from '../utils/draft-store';
 import { draftTotals, moveItem, pasteQuantities } from '../utils/editor';
 import { grams } from '../utils/quantity';
 
-@Component({selector:'app-meal-editor',standalone:true,imports:[FormsModule,DecimalPipe,DragDropModule],
+@Component({selector:'app-meal-editor',standalone:true,imports: [AmountInput, FormsModule,AmountPipe,DragDropModule],
   styles:[`.meal>summary{cursor:pointer;font-size:1.1rem}.cdk-drop-list{min-height:48px}.cdk-drag-preview{background:white;padding:10px;box-shadow:0 3px 12px #0003}.cdk-drag-placeholder{opacity:.25}`],
   template:`<div class="toolbar no-print"><div class="tabs"><button type="button" [class.active]="mode==='visual'" (click)="mode='visual'">Visual builder</button><button type="button" [class.active]="mode==='table'" (click)="mode='table'">Spreadsheet</button></div>
     <input aria-label="Filter planned foods" [(ngModel)]="filter" placeholder="Filter planned foods…"></div>
-    <p class="muted">Draft: {{totals()['kcal'] === null ? 'Unknown' : (totals()['kcal'] | number:'1.0-0')}} kcal · {{totals()['edible_g'] | number:'1.0-1'}} g edible food. Display estimates; server Decimal totals are authoritative.</p>
+    <p class="muted">Draft: {{totals()['kcal'] === null ? 'Unknown' : (totals()['kcal'] | amount)}} kcal · {{totals()['edible_g'] | amount}} g edible food. Display estimates; server Decimal totals are authoritative.</p>
     @if(error){<p class="error" role="alert">{{error}}</p>}
     <div cdkDropListGroup>@for(meal of meals; track $index; let mi=$index){
       <details class="meal" open><summary><strong>{{meal.name}}</strong> · {{meal.items.length}} items</summary><div class="toolbar no-print"><div class="row"><label>Meal name<input [ngModel]="meal.name" (ngModelChange)="renameMeal(mi,$event)"></label><label>Meal type<select [ngModel]="meal.meal_type" (ngModelChange)="setMealType(mi,$event)">@for(t of mealTypes;track t){<option [value]="t">{{t}}</option>}</select></label></div><div class="row"><button class="secondary" type="button" (click)="sort(mi)">Sort A–Z</button><button class="secondary" type="button" (click)="duplicateMeal(mi)">Duplicate meal</button><button class="secondary" type="button" (click)="removeMeal(mi)">Remove meal</button></div></div>
-      <p class="muted">{{mealTotal(meal)['kcal'] === null ? 'Unknown' : (mealTotal(meal)['kcal'] | number:'1.0-0')}} kcal · {{mealTotal(meal)['edible_g'] | number:'1.0-1'}} g edible</p>
+      <p class="muted">{{mealTotal(meal)['kcal'] === null ? 'Unknown' : (mealTotal(meal)['kcal'] | amount)}} kcal · {{mealTotal(meal)['edible_g'] | amount}} g edible</p>
       @if(mode==='visual'){
         <div cdkDropList [cdkDropListData]="mi" (cdkDropListDropped)="drop($event)">
         @for(item of meal.items; track item.localKey || item.id || $index; let ii=$index){@if(matches(item)){
-          <div class="item" cdkDrag><span class="handle" cdkDragHandle aria-label="Drag item">⠿</span><div class="item-name"><strong>{{item.name}}</strong><div class="muted">{{item.nutrition_snapshot.per100['kcal'] ?? '?'}} kcal / 100 g</div></div>
+          <div class="item" cdkDrag><span class="handle" cdkDragHandle aria-label="Drag item">⠿</span><div class="item-name"><strong>{{item.name}}</strong><div class="muted">{{item.nutrition_snapshot.per100['kcal'] | amount:'?'}} kcal / 100 g</div></div>
           <label>Quantity<input aria-label="Item quantity" type="number" min="0" step="any" [ngModel]="displayQuantity(item)" (ngModelChange)="quantity(mi,ii,$event)"></label>
           <select aria-label="Quantity unit" [ngModel]="unit(item)" (ngModelChange)="units[key(item)]=$event"><option value="g">g</option><option value="serving" [disabled]="!item.nutrition_snapshot.serving_g">servings</option></select>
           <button class="secondary no-print" type="button" (click)="duplicateItem(mi,ii)" aria-label="Duplicate item">Copy</button><button class="secondary no-print" type="button" (click)="remove(mi,ii)" aria-label="Remove item">×</button></div>

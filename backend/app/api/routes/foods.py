@@ -12,11 +12,11 @@ router = APIRouter(prefix="/foods", tags=["foods"])
 
 
 @router.get("", response_model=FoodPage)
-def list_foods(q: str = "", category: str | None = None,
-               sort: Literal["name", "category", "kcal_per_100g", "serving_g", "protein_per_100g"] = "name",
+def list_foods(q: str = "",
+               sort: Literal["name", "kcal_per_100g", "serving_g", "protein_per_100g", "kcal_per_serving", "protein_per_serving"] = "name",
                descending: bool = False, limit: int = Query(50, ge=1, le=500),
                offset: int = Query(0, ge=0), archived: bool = False, db: Session = Depends(get_db)):
-    return library.list_foods(db, q, category, sort, descending, limit, offset, archived)
+    return library.list_foods(db, q, sort, descending, limit, offset, archived)
 
 
 @router.post("", response_model=FoodOut, status_code=201)

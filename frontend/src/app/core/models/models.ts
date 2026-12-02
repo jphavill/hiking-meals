@@ -1,12 +1,12 @@
 export type Numeric = string | number | null;
 export interface Food {
-  id: number; name: string; brand: string | null; category: string | null; serving_g: Numeric;
+  id: number; name: string; brand: string | null; serving_g: Numeric;
   kcal_per_100g: Numeric; protein_per_100g: Numeric; carbs_per_100g: Numeric; fat_per_100g: Numeric;
   sodium_mg_per_100g: Numeric; notes: string | null; archived_at: string | null;
 }
 export interface Page<T> { items: T[]; total: number; limit: number; offset: number; }
 export interface Metrics { kcal: Numeric; protein_g: Numeric; carbs_g: Numeric; fat_g: Numeric; sodium_mg: Numeric; edible_g: Numeric; packaging_g: Numeric; water_g: Numeric; kcal_per_g: Numeric; }
-export interface Snapshot { name: string; serving_g: Numeric; category?: string; per100: Record<string, Numeric>; ingredients?: unknown[] | null; }
+export interface Snapshot { name: string; serving_g: Numeric; per100: Record<string, Numeric>; ingredients?: unknown[] | null; }
 export interface MealItem { id?: number | null; food_id: number | null; recipe_id: number | null; quantity_g: Numeric; packaging_g: Numeric; water_g: Numeric; name: string; nutrition_snapshot: Snapshot; localKey?: string; }
 export interface Meal { id?: number; meal_type: string; name: string; items: MealItem[]; totals?: Metrics; }
 export interface Day { id: number; day_number: number; date: string; label: string | null; notes: string | null; target_kcal: Numeric; meals: Meal[]; }

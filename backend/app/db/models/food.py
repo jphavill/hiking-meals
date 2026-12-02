@@ -17,7 +17,6 @@ class Food(Timestamped, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), index=True)
     brand: Mapped[str | None] = mapped_column(String(200))
-    category: Mapped[str | None] = mapped_column(String(100), index=True)
     serving_g: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
     kcal_per_100g: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
     protein_per_100g: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))

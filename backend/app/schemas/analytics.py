@@ -67,7 +67,6 @@ class Allocation(Contract):
 class PackingRow(Contract):
     food_id: int | None
     name: str
-    category: str | None
     quantity_g: str
     packaging_g: str
     serving_g: str | None

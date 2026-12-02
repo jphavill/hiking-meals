@@ -11,13 +11,13 @@ def packing_list(trip, presentation=True):
             for item in meal.items:
                 snapshot = item.nutrition_snapshot
                 ingredients = snapshot.get('ingredients') or [{
-                    'food_id': item.food_id, 'name': snapshot['name'], 'category': snapshot.get('category'),
+                    'food_id': item.food_id, 'name': snapshot['name'],
                     'grams_per_100g': '100', 'per100': snapshot['per100'], 'serving_g': snapshot.get('serving_g')}]
                 for ingredient in ingredients:
                     quantity = item.quantity_g * decimal(ingredient['grams_per_100g']) / 100
                     key = (ingredient['food_id'], ingredient['name'])
                     if key not in grouped:
-                        grouped[key] = {'food_id': key[0], 'name': key[1], 'category': ingredient.get('category'),
+                        grouped[key] = {'food_id': key[0], 'name': key[1],
                             'quantity_g': ZERO, 'packaging_g': ZERO, 'rows': [], 'allocations': defaultdict(lambda: ZERO),
                             'serving_g': decimal(ingredient.get('serving_g'))}
                     row = grouped[key]
@@ -35,7 +35,7 @@ def packing_list(trip, presentation=True):
         allocations = row.pop('allocations')
         row['meal_allocation'] = [{'day_number': day, 'meal_type': meal, 'quantity_g': grams}
                                   for (day, meal), grams in allocations.items()]
-        row['allocation_text'] = '; '.join(f'Day {day} {meal}: {grams.normalize()} g' for (day, meal), grams in allocations.items())
+        row['allocation_text'] = '; '.join(f'Day {day} {meal}: {format(grams, '.1f') if round(grams, 1) else '0'} g' for (day, meal), grams in allocations.items())
         row.update(nutrition)
         result.append(row)
     return present(result) if presentation else result
@@ -43,9 +43,4 @@ def packing_list(trip, presentation=True):
 
 def food_analytics(trip):
     rows = packing_list(trip, presentation=False)
-    categories = defaultdict(list)
-    for row in rows:
-        categories[row['category'] or 'Uncategorized'].append(row)
-    return present({'density_scatter': rows, 'by_category': [
-        {'category': category, 'edible_g': sum((r['quantity_g'] for r in values), ZERO),
-         **aggregate(values)} for category, values in categories.items()]})
+    return present({'density_scatter': rows})

@@ -12,7 +12,7 @@ delete, and export its data without signing in. Use the loopback installation fo
 - Shared visual/spreadsheet editor: grams/servings, drag/drop, paste, undo, debounced autosave,
   revision conflicts, recoverable local drafts and retry without losing edits.
 - Separate trip-total, calendar-average and representative-day metrics; normalized comparisons.
-- ECharts calorie/macro/day/category/density/remaining-weight charts.
+- ECharts calorie/macro/day/density/remaining-weight charts.
 - Snapshot-based ingredient packing lists, print view, CSV and JSON exports.
 - Bounded Excel preview/correction/reconciliation/atomic-commit workflow.
 

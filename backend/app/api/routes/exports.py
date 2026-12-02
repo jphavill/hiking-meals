@@ -36,7 +36,7 @@ def safe_cell(value):
 def export_csv(trip_id: int, db: Session = Depends(get_db)):
     rows = packing_list(get(db, Trip, trip_id))
     output = StringIO(newline='')
-    fields = ['name', 'category', 'quantity_g', 'servings', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'packaging_g', 'allocation_text']
+    fields = ['name', 'quantity_g', 'servings', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'packaging_g', 'allocation_text']
     writer = csv.DictWriter(output, fieldnames=fields, extrasaction='ignore')
     writer.writeheader()
     for row in rows:

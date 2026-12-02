@@ -22,21 +22,73 @@ test('create trip → edit both modes → save → reload → copy → compare',
   await page.getByLabel('Item quantity',{exact:true}).fill('75');await page.getByRole('button',{name:'Spreadsheet',exact:true}).click();
   await expect(page.getByLabel(`quantity_g ${food.name}`,{exact:true})).toHaveValue('75');await page.getByLabel(`quantity_g ${food.name}`,{exact:true}).fill('100');
   await expect(page.getByRole('status')).toHaveText('saved');await page.reload();await page.getByRole('button',{name:'Meal planner',exact:true}).click();
-  await expect(page.getByLabel('Item quantity',{exact:true})).toHaveValue('100');await page.getByRole('button',{name:'Copy meals to selected days…',exact:true}).click();await page.getByRole('checkbox',{name:/Day 2/}).check();const copied=page.waitForResponse(r=>r.url().endsWith('/copy-to-days')&&r.status()===200);await page.getByRole('button',{name:'Copy day',exact:true}).click();await copied;
+  await expect(page.getByLabel('Item quantity',{exact:true})).toHaveValue('100.0');await page.getByRole('button',{name:'Copy meals to selected days…',exact:true}).click();await page.getByRole('button',{name:/Day 2/}).click();const copied=page.waitForResponse(r=>r.url().endsWith('/copy-to-days')&&r.status()===200);await page.getByRole('button',{name:'Copy day',exact:true}).click();await copied;
   const id=Number(tripUrl.split('/').pop());const original=await (await request.get(`api/trips/${id}`)).json();const duplicateResponse=await request.post(`api/trips/${id}/duplicate`,{data:{revision:original.revision,name:`E2E Copy ${suffix}`}});expect(duplicateResponse.status()).toBe(201);const duplicate=await duplicateResponse.json();
-  await page.goto('compare');await page.getByRole('checkbox',{name:`E2E Trail ${suffix}`,exact:true}).check();await page.getByRole('checkbox',{name:`E2E Copy ${suffix}`,exact:true}).check();await page.getByRole('combobox',{name:'Normalization',exact:true}).selectOption('average_calendar_day');await page.getByRole('button',{name:'Compare selected trips',exact:true}).click();
+  await page.goto('compare');await page.getByRole('button',{name:`E2E Trail ${suffix}`,exact:true}).click();await page.getByRole('button',{name:`E2E Copy ${suffix}`,exact:true}).click();await page.getByRole('combobox',{name:'Normalization',exact:true}).selectOption('average_calendar_day');await page.getByRole('button',{name:'Compare selected trips',exact:true}).click();
   await expect(page.getByRole('cell',{name:'400',exact:true}).first()).toBeVisible();
   expect(duplicate.id).not.toBe(id);
 });
 
-test('import workbook → correct → reconcile → atomic commit',async({page})=>{
+test('import workbook → correct → reconcile → atomic commit',async({page,request})=>{
+  const libraryFoodName = 'E2E Import Match ' + Date.now();
+  const libraryFood = await request.post('api/foods', {
+    data: {name: libraryFoodName, serving_g: '50', kcal_per_100g: '450'},
+  });
+  await expect(libraryFood).toBeOK();
   await page.goto('imports');await page.getByLabel('Workbook',{exact:true}).setInputFiles('e2e/fixtures/sections.xlsx');
   await expect(page.getByRole('heading',{name:/2. Preview/})).toBeVisible();await page.getByLabel('Trip name',{exact:true}).fill(`E2E Import ${Date.now()}`);await page.getByLabel('Start date',{exact:true}).fill('2026-08-01');await page.getByLabel('End date',{exact:true}).fill('2026-08-02');
-  await page.getByLabel('Import calendar day',{exact:true}).first().fill('1');await page.getByLabel('Import calendar day',{exact:true}).nth(1).fill('2');
+  const fullTrip=page.getByRole('region',{name:'Full Trip',exact:true});
+  const representative=page.getByRole('region',{name:'Representative Day',exact:true});
+  await expect(fullTrip.getByRole('table').getByRole('columnheader',{name:'Weight g'})).toBeVisible();
+  await expect(fullTrip.getByRole('columnheader',{name:'Nutrition source'})).toHaveCount(1);
+  await expect(fullTrip.getByLabel('Imported food name')).toHaveCount(2);
+  await expect(representative.getByLabel('Imported food name')).toHaveCount(1);
+  await expect(page.getByLabel('Import calendar day',{exact:true})).toHaveCount(0);
+  await expect(representative.getByText('240.0 kcal',{exact:true})).toBeVisible();
+  await expect(representative.getByText('60.0 g',{exact:true})).toBeVisible();
+  await expect(representative.getByText('4.0 kcal/g',{exact:true})).toBeVisible();
+  const oats = fullTrip.getByRole('row').filter({hasText:'Synthetic Cape Breton layout row 3'});
+  await expect(oats.getByText('row 3', {exact:true})).toBeVisible();
+  const nutritionSource = oats.getByRole('switch', {name:'Use library nutrition for Example oats'});
+  const match = oats.getByRole('combobox', {name:'Match library food'});
+  await match.selectOption({label:'Create food'});
+  await expect(nutritionSource).toBeDisabled();
+  await expect(nutritionSource).toHaveText('Worksheet');
+  await expect(oats.getByText(/Original:/)).toHaveCount(0);
+  const protein = oats.getByLabel('protein_g row 1', {exact:true});
+  await expect(protein).toHaveClass(/unknown-macro/);
+  await protein.fill('0');
+  await expect(protein).not.toHaveClass(/unknown-macro/);
+  await protein.clear();
+  await expect(protein).toHaveClass(/unknown-macro/);
+  await fullTrip.getByText('Workbook notes (1)', {exact:true}).click();
+  await expect(fullTrip.getByText(/Formula cache missing/)).toBeVisible();
+
   await page.getByLabel('quantity_g row 2',{exact:true}).fill('100');await page.getByLabel('kcal row 2',{exact:true}).fill('600');
-  const duplicate=page.getByRole('checkbox',{name:'I intend to create a duplicate import.'});if(await duplicate.count())await duplicate.check();
-  await page.getByRole('button',{name:'Recalculate corrected totals',exact:true}).click();await page.getByRole('checkbox',{name:/I reviewed both sections/}).check();await page.getByRole('button',{name:'4. Commit import atomically',exact:true}).click();
+  await match.selectOption({label: libraryFoodName});
+  await nutritionSource.press('Space');
+  await expect(nutritionSource).toHaveAttribute('aria-checked','true');
+  await expect(nutritionSource).toHaveText('Library');
+  await page.getByRole('button',{name:'Recalculate corrected totals',exact:true}).click();
+  await expect(fullTrip.getByText('1,500.0 kcal',{exact:true})).toBeVisible();
+  await nutritionSource.click();
+  await expect(nutritionSource).toHaveAttribute('aria-checked','false');
+  await expect(fullTrip.getByText('Worksheet totals',{exact:true})).toBeVisible();
+  await nutritionSource.click();
+  await match.selectOption({label:'Create food'});
+  await expect(nutritionSource).toBeDisabled();
+  await expect(nutritionSource).toHaveAttribute('aria-checked','false');
+  const duplicate=page.getByRole('button',{name:'I intend to create a duplicate import.'});if(await duplicate.count())await duplicate.click();
+  await page.getByRole('button',{name:'Recalculate corrected totals',exact:true}).click();
+  await expect(fullTrip.getByText('Reconciled totals',{exact:true})).toBeVisible();
+  await expect(fullTrip.getByText('1,400.0 kcal',{exact:true})).toBeVisible();
+  await expect(fullTrip.getByText('300.0 g',{exact:true})).toBeVisible();
+  await expect(fullTrip.getByText('4.7 kcal/g',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:/I reviewed both sections/}).click();await page.getByRole('button',{name:'4. Commit import atomically',exact:true}).click();
   await expect(page).toHaveURL(/\/trips\/\d+/);await expect(page.getByRole('heading',{name:/E2E Import/})).toBeVisible();
+  const summary=await (await request.get(`api/trips/${page.url().split('/').pop()}/summary`)).json();
+  expect(summary.by_day.map((day:{totals:Record<string,string>})=>[Number(day.totals.kcal),Number(day.totals.edible_g)]))
+    .toEqual([[700,150],[700,150]]);
   await page.getByRole('combobox',{name:'Show metrics',exact:true}).selectOption('representative_day');await expect(page.getByText('240',{exact:true}).first()).toBeVisible();
 });
 
@@ -49,4 +101,24 @@ test('template UI creates independent days with distinct representative and aver
   await page.getByRole('button',{name:'Meal planner',exact:true}).click();await page.getByLabel('Item quantity',{exact:true}).fill('50');await expect(page.getByRole('status')).toHaveText('saved');
   const id=Number(page.url().split('/').pop());await page.getByRole('combobox',{name:'Planned day',exact:true}).selectOption({label:'Day 2 · 2026-09-02'});await expect(page.getByLabel('Item quantity',{exact:true})).toHaveValue('25');
   const summary=await (await request.get(`api/trips/${id}/summary`)).json();expect(Number(summary.totals.kcal)).toBe(300);expect(Number(summary.daily_average.kcal)).toBe(150);expect(Number(summary.representative_day.totals.kcal)).toBe(100);
+});
+
+test('library display basis is independent of serving-size editing', async ({page, request}) => {
+  const name = 'Serving label ' + Date.now();
+  const response = await request.post('api/foods', {data: {
+    name, serving_g: '20', nutrition_basis: 'serving',
+    protein_per_100g: '5', carbs_per_100g: '0', fat_per_100g: '3'
+  }});
+  expect(response.ok()).toBeTruthy();
+  await page.goto('foods');
+  await page.getByLabel('Search foods').fill(name);
+  const row = page.getByRole('row').filter({hasText: name});
+  await expect(row).toContainText('25.0 / 0 / 15.0');
+  await row.getByRole('button', {name}).click();
+  await expect(page.getByLabel('Protein (g)', {exact: true})).toHaveValue('5.0');
+  await page.getByRole('button', {name: 'Per 100 g', exact: true}).click();
+  await expect(row).toContainText('5.0 / 0 / 3.0');
+  await page.getByLabel('Protein (g)', {exact: true}).fill('4.5');
+  await page.getByRole('button', {name: 'Save food'}).click();
+  await expect(row).toContainText('4.5 / 0 / 3.0');
 });

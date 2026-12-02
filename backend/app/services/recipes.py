@@ -17,13 +17,13 @@ def composition_snapshot(db, food_id, recipe_id, allow_archived=False):
     lookup = get if allow_archived else active
     if food_id is not None:
         food = lookup(db, Food, food_id)
-        return snapshot_values({"name": food.name, "category": food.category, "serving_g": food.serving_g,
+        return snapshot_values({"name": food.name, "serving_g": food.serving_g,
                                 "per100": food_composition(food), "ingredients": None})
     recipe = lookup(db, Recipe, recipe_id)
     per100, weight, _ = recipe_composition(recipe)
-    return snapshot_values({"name": recipe.name, "category": "Recipe", "serving_g": recipe.default_portion_g,
+    return snapshot_values({"name": recipe.name, "serving_g": recipe.default_portion_g,
                             "per100": per100, "ingredients": [
-        {"food_id": i.food_id, "name": i.food.name, "category": i.food.category,
+        {"food_id": i.food_id, "name": i.food.name,
          "grams_per_100g": i.quantity_g * 100 / weight, "serving_g": i.food.serving_g,
          "per100": food_composition(i.food)} for i in recipe.ingredients]})
 

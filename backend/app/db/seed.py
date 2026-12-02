@@ -9,9 +9,9 @@ from app.services.library import create_food
 
 def seed():
     examples = [
-        {'name':'Rolled oats (example)', 'category':'Grains', 'serving_g':'40', 'kcal_per_100g':'379', 'protein_per_100g':'13.2', 'carbs_per_100g':'67.7', 'fat_per_100g':'6.5'},
-        {'name':'Peanut butter (example)', 'category':'Nuts', 'serving_g':'32', 'kcal_per_100g':'588', 'protein_per_100g':'25', 'carbs_per_100g':'20', 'fat_per_100g':'50'},
-        {'name':'Olive oil (example)', 'category':'Fats', 'serving_g':'14', 'kcal_per_100g':'884', 'protein_per_100g':'0', 'carbs_per_100g':'0', 'fat_per_100g':'100'},
+        {'name':'Rolled oats (example)', 'serving_g':'40', 'kcal_per_100g':'379', 'protein_per_100g':'13.2', 'carbs_per_100g':'67.7', 'fat_per_100g':'6.5'},
+        {'name':'Peanut butter (example)', 'serving_g':'32', 'kcal_per_100g':'588', 'protein_per_100g':'25', 'carbs_per_100g':'20', 'fat_per_100g':'50'},
+        {'name':'Olive oil (example)', 'serving_g':'14', 'kcal_per_100g':'884', 'protein_per_100g':'0', 'carbs_per_100g':'0', 'fat_per_100g':'100'},
     ]
     with SessionLocal.begin() as db:
         for food in examples:
