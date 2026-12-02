@@ -96,7 +96,7 @@ Use PostgreSQL `NUMERIC` and Python `Decimal` for nutrient and weight calculatio
 
 | Table | Main fields / responsibility |
 |---|---|
-| `foods` | id, name, brand, serving_g, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, sodium_mg_per_100g, notes, archived_at |
+| `foods` | id, name, serving_g, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g, sodium_mg_per_100g, notes, archived_at |
 | `recipes` | id, name, description, default_portion_g, notes, archived_at |
 | `recipe_ingredients` | id, recipe_id, food_id, quantity_g, sort_order |
 | `day_templates` | id, name, description, target_kcal, target_protein_g, target_carbs_g, target_fat_g |

@@ -16,8 +16,8 @@ delete, and export its data without signing in. Use the loopback installation fo
 - Snapshot-based ingredient packing lists, print view, CSV and JSON exports.
 - Bounded Excel preview/correction/reconciliation/atomic-commit workflow.
 
-**Remaining acceptance gate:** the original Cape Breton workbook is not included. The importer and E2E
-suite use an explicitly synthetic fixture; validate/adapt against the real file before relying on that import.
+The Excel importer supports visible section headings and the Cape Breton Sea Wall workbook layout.
+The repository includes synthetic test fixtures.
 
 ## Development
 
@@ -127,7 +127,7 @@ backup copies. A Docker volume alone is not a backup. Migrations execute before 
 
 ## Documentation and boundaries
 
-- [Import guide and fixture limitations](docs/import-guide.md)
+- [Workbook import guide](docs/import-guide.md)
 - [Schema, snapshot semantics, units and API write contracts](docs/schema.md)
 - [Implementation status / verification](docs/implementation-status.md)
 

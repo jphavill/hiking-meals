@@ -11,7 +11,7 @@ def test_crud_validation_and_pagination(client):
     assert food["kcal_per_100g"] == "389"
     assert client.get("/api/foods?q=Oat").json()["total"] == 1
     assert client.patch(f'/api/foods/{food["id"]}', json={"name": None}).status_code == 422
-    assert client.patch(f'/api/foods/{food["id"]}', json={"brand": "Trail"}).json()["brand"] == "Trail"
+    assert client.patch(f'/api/foods/{food["id"]}', json={"notes": "Trail staple"}).json()["notes"] == "Trail staple"
     assert client.delete(f'/api/foods/{food["id"]}').status_code == 200
     assert client.get("/api/foods").json()["total"] == 0
     assert client.get("/api/foods?archived=true").json()["total"] == 1

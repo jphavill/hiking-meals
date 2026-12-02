@@ -19,9 +19,9 @@ Latest checks: **46 backend tests passed** across SQLite/PostgreSQL (one intenti
 **12 frontend tests passed**, and **5 Playwright tests passed**. Lint, production build and migration drift checks
 also pass. The restore smoke test compares row counts and full-data fingerprints of all 11 domain tables.
 
-Release acceptance still requires the user's actual `Cape Breton Sea Wall.xlsx`. The synthetic fixture
-tests section separation, missing formula caches, missing macros, correction and commit behavior, but
-does not establish compatibility with an unseen workbook. No actual consumption tracking is implemented.
+Workbook import supports the Cape Breton layout, including serving counts and post-trip review notes.
+Synthetic regression workbooks cover section detection, missing formula caches, missing macros, correction
+and commit behavior. Post-trip review entries are stored as notes.
 
 Development dependency audits may report moderate advisories in the Angular CLI's npm/sigstore toolchain.
 Production frontend runtime dependencies have no advisories in `npm audit --omit=dev` at verification time.

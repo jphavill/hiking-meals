@@ -1,6 +1,6 @@
 export type Numeric = string | number | null;
 export interface Food {
-  id: number; name: string; brand: string | null; serving_g: Numeric;
+  id: number; name: string; serving_g: Numeric;
   kcal_per_100g: Numeric; protein_per_100g: Numeric; carbs_per_100g: Numeric; fat_per_100g: Numeric;
   sodium_mg_per_100g: Numeric; notes: string | null; archived_at: string | null;
 }

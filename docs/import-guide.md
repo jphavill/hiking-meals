@@ -1,41 +1,50 @@
-# Workbook import contract and limitations
-
-**The actual `Cape Breton Sea Wall.xlsx` was not provided.** The included fixture is synthetic,
-not a copy or a reconstruction of that workbook. Its exact layout still needs validation against
-the original file before claiming Cape Breton release acceptance.
+# Workbook import guide
 
 ## Supported layout
 
-Separate worksheets or sections within one worksheet can be used. Start a section with one of:
+Put the section heading in the first cell of a row directly above the column headers. Sections can
+share a worksheet or use separate worksheets named for the section. Case, spacing and hyphens are
+flexible. Plain worksheet ranges and Excel tables both work.
 
-- `Full trip` / `Trip total` / `Whole trip`
-- `Representative day` / `Normalized` / `Per day`
-- `Post-trip review` (all subsequent content retained as notes)
+| Heading to use | What it imports | Other accepted headings |
+|---|---|---|
+| Full Trip | Food totals for the whole trip | Trip Total, Whole Trip |
+| Typical Day | An independent one-day template | Representative Day, Normalized to 1 Day, Normalized, Per Day |
+| Post-Trip Review | Trip notes | Postgame Review |
 
-Each food section needs a header row:
+| Food | Weight (g) | Calories | Protein (g) | Carbs (g) | Fat (g) | Meal |
+|---|---|---|---|---|---|---|
+| Rolled oats | 200 | 800 | | | | breakfast |
 
-| Food | Weight (g) | Calories | Protein (g) | Carbs (g) | Fat (g) | Meal | Day |
-|---|---|---|---|---|---|---|---|
-| Rolled oats | 200 | 800 | | | | breakfast | 1 |
-
-- Values are **row totals**, not per-100g values. Optional `Serving (g)` describes serving weight.
+- `Weight (g)` and `Calories` contain the **row totals**. Optional `Serving (g)` describes serving weight.
 - Alternative quantity columns: `Quantity`, `Unit`, optional `Serving (g)`. Units are g, kg,
   or servings with a known gram serving weight. Packages/ounces/unknown units require correction.
-- Meal can be breakfast/lunch/dinner/snacks/other, or a standalone meal heading below the header.
+- Use `Meal` or a standalone meal heading below the header. Breakfast, lunch, dinner, snacks and other
+  are supported. Supper maps to dinner.
 - A `Total`/`Grand total`/`Day total` row is a reconciliation reference. Meal subtotals are ignored.
-- No automatic arbitrary worksheet or column guessing. Unsectioned worksheets are skipped.
-- Limits: 10 MiB uploaded, 50 MiB expanded XML, 20 worksheets, 10,000 rows/100 columns per sheet,
-  5,000 parsed foods. `.xls`, encrypted files and macros are unsupported. Excel formulas are never executed.
+- Upload an `.xlsx` up to 10 MiB (50 MiB expanded XML). The importer supports up to 20 worksheets,
+  10,000 rows and 100 columns per sheet, and 5,000 food rows. Excel formulas are never executed.
+
+### Serving columns and Cape Breton layout
+
+Use `Food`, `Cal/serving`, `g/serving` and `# servings` to enter per-serving values. The importer
+multiplies both per-serving values by the serving count. Optional `Total Cals` and `Total Weight`
+cells are compared with those calculations when saved values are available.
+
+The original Cape Breton workbook uses Excel tables named `SeaWall`, `SeaWall_Normalized` and
+`SeaWall_Postgame`, with food names under `Column 1`. These table names identify the sections when
+a visible heading is absent and the serving columns match. Overall calorie and weight figures below
+the tables are used for reconciliation. A post-trip review preserves the original entries as notes
+and flags a difference between the recorded overall figures and the sum of its food rows.
 
 Run `source .venv/bin/activate && python scripts/create-example-workbook.py` to regenerate the
-small synthetic fixture in `frontend/e2e/fixtures/sections.xlsx`.
+small synthetic fixture in `frontend/e2e/fixtures/sections.xlsx`. The original workbook is kept outside the repository.
 
 ## Preview and correction
 
-Preview writes nothing to the database. Correct names, grams, nutrients and **calendar day assignments**.
-Full-trip quantities are not divided automatically. For repeated daily allocations, split rows before
-uploading or edit/copy the resulting saved days, checking that full-trip totals still reconcile.
-Representative-day rows are independently entered and create a separate reusable template.
+Correct names, weights and nutrients in the preview. The import form repeats the same meals on each
+selected calendar date and divides full-trip row quantities as evenly as storage precision allows.
+Representative-day rows create an independent reusable template.
 
 Unknown macros stay null. An explicitly entered calorie value is retained even if 4/4/9 differs.
 If calories are missing and all three macros are known, 4/4/9 is used as fallback. A matched food
@@ -43,7 +52,8 @@ does not silently fill missing nutrition: select **Use library nutrition** expli
 When worksheet composition differs from a selected library food, a separate historical food variant
 is created rather than changing the existing library or corrupting template nutrition.
 
-Recomputed totals and original workbook totals are displayed independently. Use **Recalculate corrected totals**
+Each preview table shows its total calories, total weight and calories per gram. Original workbook
+totals appear below those figures when available. Use **Recalculate corrected totals**
 to run the server's authoritative calculation, including explicit library substitutions, before acknowledging.
 Changing a row invalidates that reconciliation. Missing formula caches
 are not interpreted as zero. Review discrepancies, unknown values and duplicate rows, then acknowledge

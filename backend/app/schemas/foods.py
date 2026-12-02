@@ -15,7 +15,6 @@ class Contract(BaseModel):
 
 class FoodCreate(Contract):
     name: Name
-    brand: str | None = Field(None, max_length=200)
     serving_g: Positive | None = None
     kcal_per_100g: Nonnegative | None = None
     protein_per_100g: Nonnegative | None = None
@@ -33,7 +32,6 @@ class FoodCreate(Contract):
 
 class FoodPatch(Contract):
     name: Name | None = None
-    brand: str | None = Field(None, max_length=200)
     serving_g: Positive | None = None
     kcal_per_100g: Nonnegative | None = None
     protein_per_100g: Nonnegative | None = None

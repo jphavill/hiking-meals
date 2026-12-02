@@ -1,5 +1,14 @@
 # Hiking Meals agent notes
 
+## Routine project commands
+
+Use `./scripts/flow test` for the project test suites. Stage intended files, then use
+`./scripts/flow publish -m "message"` to commit and push, or
+`./scripts/flow release-dev -m "message"` for a tested push, dev deploy, and Odin check.
+Use `./scripts/flow deploy-dev <ref>` for a published commit. For verification alone,
+use `./scripts/flow verify dev <ref>` or `./scripts/flow verify prod <ref>`.
+Report the single result line. On failure, read the tail of the reported log.
+
 - This app is independent of `../exercise-log`; inspect only targeted reference files.
 - Python: activate `.venv` before host tooling. Use Python 3.12+ (`python3.14` on this Mac).
 - Backend: thin routes, typed Pydantic contracts, SQLAlchemy models, transactional services.
