@@ -16,9 +16,8 @@ const tripMacros = [
   { key: 'fat_g', name: 'Fat' },
 ] as const;
 
-@Component({selector:'app-trip-charts',standalone:true,imports:[ChartComponent],template:`<div class="grid"><section class="panel"><h2>Calories by meal</h2><app-chart label="Calories by meal" [option]="mealCalories()"/></section><section class="panel"><h2>Trip macros by weight</h2>@if(macros(); as option){<app-chart label="Trip macro breakdown by grams" [option]="option"/>}@else{<p class="muted">No macro amounts to chart.</p>}</section></div>
-  <div class="grid"><section class="panel"><h2>Energy by day</h2><app-chart label="Calories by calendar day" [option]="dailyEnergy()"/></section><section class="panel"><h2>Food weight by day</h2><app-chart label="Food grams by calendar day" [option]="dailyWeight()"/></section></div>
-  <div class="grid"><section class="panel"><h2>Food remaining after each day</h2><app-chart label="Remaining edible food weight" [option]="remaining()"/></section></div>
+@Component({selector:'app-trip-charts',standalone:true,imports:[ChartComponent],template:`<div class="grid"><section class="panel"><h2>Calories by meal</h2><app-chart label="Calories by meal" [option]="mealCalories()"/></section><section class="panel"><h2>Trip macros by calories</h2>@if(macros(); as option){<app-chart label="Trip macro breakdown by calories" [option]="option"/>}@else{<p class="muted">No macro amounts to chart.</p>}</section></div>
+  <section class="panel"><h2>Daily food plan</h2><app-chart label="Planned calories, food weight, and food remaining by day" [option]="dailyPlan()"/></section>
   <section class="panel"><h2>Calorie density</h2><p class="muted">Edible grams versus kcal/g. Click a point to select a food. Unknown density is omitted.</p><app-chart label="Food weight versus calorie density" [option]="scatter()" (selectPoint)="selectScatter($event)"/>@if(selected){<p>Selected: <strong>{{selected}}</strong></p>}</section>`})
 export class TripChartsComponent {
   readonly summary = input.required<Summary>();
@@ -38,14 +37,11 @@ export class TripChartsComponent {
     };
   });
 
-  readonly dailyEnergy = computed(() => this.daily('kcal', 'kcal', 'Labeled calories'));
-  readonly dailyWeight = computed(() => this.daily('edible_g', 'g', 'Edible food'));
-
   readonly macros = computed(() => {
-    const totals = this.summary().totals;
+    const macros = this.summary().macros;
     const data = tripMacros.flatMap(({ key, name }) => {
-      const grams = totals[key];
-      return grams === null ? [] : [{ name, value: Number(grams) }];
+      const calories = macros[key].kcal;
+      return calories === null ? [] : [{ name, value: Number(calories) }];
     });
     if (!data.some(({ value }) => value > 0)) return null;
 
@@ -53,7 +49,7 @@ export class TripChartsComponent {
       tooltip: {
         trigger: 'item', confine: true,
         formatter: ({ name, value, percent }: { name: string; value: number; percent: number }) =>
-          `${name}: ${tooltipAmount(value, 'g')} (${percent}% of known macro grams)`,
+          `${name}: ${tooltipAmount(value, 'kcal')} (${percent}% of known macro calories)`,
       },
       legend: { bottom: 0, selectedMode: false },
       series: [{
@@ -63,14 +59,36 @@ export class TripChartsComponent {
     };
   });
 
-  readonly remaining = computed(() => {
+  readonly dailyPlan = computed(() => {
     const days = this.summary().by_day;
+    const weightColor = '#477659';
+    const energyColor = '#495e9a';
+    const base = this.base(days.map(day => `Day ${day.day_number}`), 'g');
+
     return {
-      ...this.base(days.map(day => `Day ${day.day_number}`), 'g'),
-      series: [{
-        type: 'line', name: 'Remaining edible food', data: days.map(day => day.remaining_food_g),
-        areaStyle: { color: '#dce9ce' }, itemStyle: { color: '#477659' },
-      }],
+      ...base,
+      legend: { left: 10, right: 10, bottom: 4 },
+      grid: { left: 65, right: 65, top: 28, bottom: 76 },
+      yAxis: [
+        { ...base.yAxis, min: 0 },
+        { ...base.yAxis, name: 'kcal', min: 0, splitLine: { show: false }, axisLabel: { formatter: formatAmountTick, color: energyColor }, nameTextStyle: { color: energyColor } },
+      ],
+      series: [
+        {
+          type: 'line', name: 'Food remaining', data: days.map(day => day.remaining_food_g),
+          areaStyle: { color: '#e1ecd8', opacity: 0.65 }, itemStyle: { color: weightColor },
+          symbolSize: 7, z: 2,
+        },
+        {
+          type: 'bar', name: 'Daily food weight', data: days.map(day => day.totals.edible_g),
+          itemStyle: { color: '#bb9558' }, barMaxWidth: 30, z: 3,
+        },
+        {
+          type: 'line', name: 'Daily energy', data: days.map(day => day.totals.kcal), yAxisIndex: 1,
+          itemStyle: { color: energyColor }, lineStyle: { type: 'dashed' }, symbolSize: 7,
+          tooltip: { valueFormatter: (value: unknown) => tooltipAmount(value, 'kcal') }, z: 4,
+        },
+      ],
     };
   });
 
@@ -99,16 +117,6 @@ export class TripChartsComponent {
       this.selected = String(row['name']);
       if (row['food_id']) this.foodSelected.emit(Number(row['food_id']));
     }
-  }
-
-  private daily(key: 'kcal' | 'edible_g', unit: string, name: string) {
-    const days = this.summary().by_day;
-    return {
-      ...this.base(days.map(day => `Day ${day.day_number}`), unit),
-      series: [{
-        type: 'bar', name, data: days.map(day => day.totals[key]), itemStyle: { color: '#75915b' },
-      }],
-    };
   }
 
   private base(labels: string[], unit: string) {

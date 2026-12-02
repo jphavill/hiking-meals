@@ -15,7 +15,7 @@ import { TripChartsComponent } from './trip-charts.component';
   <div class="tabs no-print">@for(t of ['Overview','Meal planner','Packing list','Notes'];track t){<button [class.active]="tab===t" (click)="tab=t">{{t}}</button>}</div>
   @if(tab==='Overview'){
     <div class="row"><label>Show metrics<select [(ngModel)]="normalization"><option value="totals">Full trip</option><option value="daily_average">Average calendar day</option><option value="representative_day">Representative hiking day</option></select></label><button class="secondary no-print" (click)="refresh()" [disabled]="draft.unsaved">Refresh nutrition from library</button><a class="button secondary" [href]="api.url('/export/trips/'+trip.id)">Export JSON</a></div>
-    @if(summary){<app-metrics [values]="normalization==='representative_day' ? (summary.representative_day?.totals??null) : normalization==='daily_average' ? summary.daily_average : summary.totals"/>
+    @if(summary){<app-metrics [grouped]="true" [values]="normalization==='representative_day' ? (summary.representative_day?.totals??null) : normalization==='daily_average' ? summary.daily_average : summary.totals"/>
     @if(normalization==='representative_day'&&!summary.representative_day){<p class="notice">No representative template was selected for this trip.</p>}
     <p class="muted">Average uses all {{summary.calendar_days}} inclusive calendar days; partial arrival/departure days each count as one. Representative-day metrics are a snapshot of the selected template, not the trip divided by its length. Refresh explicitly updates item and representative-day nutrition.</p>
     <app-trip-charts [summary]="summary" [foodAnalytics]="foodAnalytics"/>}
