@@ -8,13 +8,13 @@ import { Food, Page } from '../../core/models/models';
 import { normalizeFood, nutrientFields } from '../../shared/utils/food-form';
 
 const foodColumns = [
-  {label: 'Food', sort: 'name', cellClass: ''},
-  {label: 'kcal', sort: 'kcal_per_serving', cellClass: 'energy energy-start'},
-  {label: 'Serving', sort: 'serving_g', cellClass: 'energy'},
-  {label: 'kcal / g', sort: 'kcal_per_100g', cellClass: 'energy energy-end'},
-  {label: 'Protein', sort: 'protein_per_serving', cellClass: 'protein'},
-  {label: 'Carbs', sort: 'carbs_per_serving', cellClass: 'carbs'},
-  {label: 'Fats', sort: 'fat_per_serving', cellClass: 'fats'},
+  {label: 'Food', sort: 'name'},
+  {label: 'kcal', sort: 'kcal_per_serving'},
+  {label: 'Serving', sort: 'serving_g'},
+  {label: 'kcal / g', sort: 'kcal_per_100g'},
+  {label: 'Protein', sort: 'protein_per_serving'},
+  {label: 'Carbs', sort: 'carbs_per_serving'},
+  {label: 'Fats', sort: 'fat_per_serving'},
 ] as const;
 type FoodSort = typeof foodColumns[number]['sort'];
 
@@ -36,25 +36,10 @@ type FoodSort = typeof foodColumns[number]['sort'];
     .foods-table {
       min-width: 49rem;
       table-layout: fixed;
-      border-collapse: separate;
-      border-spacing: 0;
     }
-    .energy { --energy-outline: 2px solid #c8daed; }
-    thead .energy {
-      border-block-start: var(--energy-outline);
-    }
-    .energy-start {
-      border-inline-start: var(--energy-outline);
-    }
-    .energy-end {
-      border-inline-end: var(--energy-outline);
-    }
-    tbody tr:last-child .energy, .foods-table.no-foods thead .energy {
-      border-block-end: var(--energy-outline);
-    }
-    .protein { background-color: rgb(239 198 200 / 45%); }
-    .carbs { background-color: rgb(197 222 200 / 45%); }
-    .fats { background-color: rgb(237 223 166 / 45%); }
+    .foods-table td.protein { background-color: rgb(239 198 200 / 45%); }
+    .foods-table td.carbs { background-color: rgb(197 222 200 / 45%); }
+    .foods-table td.fats { background-color: rgb(237 223 166 / 45%); }
     .foods-table td {
       overflow-wrap: anywhere;
     }
@@ -79,9 +64,6 @@ type FoodSort = typeof foodColumns[number]['sort'];
     }
     .sortable-heading button:hover {
       background: #e3eade;
-    }
-    .sortable-heading:is(.protein, .carbs, .fats) button:hover {
-      background: rgb(0 0 0 / 5%);
     }
     .sort-arrow {
       display: inline-block;
@@ -113,17 +95,17 @@ type FoodSort = typeof foodColumns[number]['sort'];
       @for(field of fields; track field; let i=$index){<label>{{labels[i]}}<input type="number" [formControlName]="field" min="0" step="any" placeholder="Unknown"></label>}
       </div><label>Notes<textarea formControlName="notes"></textarea></label><p class="muted">Blank means unknown. Labeled calories are preserved; macros only supply calories if no label value exists.</p>
       <div class="row"><button [disabled]="form.invalid || busy">Save food</button><button type="button" class="secondary" (click)="editing=false">Cancel</button></div></form>}
-    <div class="table-wrap panel"><table class="foods-table" [class.no-foods]="foods.length === 0"><thead><tr>
+    <div class="table-wrap panel"><table class="foods-table"><thead><tr>
       @for(column of columns; track column.sort) {
-        <th scope="col" class="sortable-heading" [class]="column.cellClass" [attr.aria-sort]="sort === column.sort ? (descending ? 'descending' : 'ascending') : null">
+        <th scope="col" class="sortable-heading" [attr.aria-sort]="sort === column.sort ? (descending ? 'descending' : 'ascending') : null">
           <button type="button" (click)="sortBy(column.sort)">{{column.label}}<span class="sort-arrow" aria-hidden="true">{{sort === column.sort ? (descending ? '↓' : '↑') : ''}}</span></button>
         </th>
       }
       <th scope="col" class="food-actions" aria-label="Actions"></th></tr></thead><tbody>
       @for(food of foods; track food.id){<tr><td><button class="secondary" (click)="edit(food)">{{food.name}}</button></td>
-      <td class="energy energy-start">{{display(food, 'kcal_per_100g') | amount}}</td>
-      <td class="energy">{{food.serving_g | amount:'—'}} g</td>
-      <td class="energy energy-end">{{food.kcal_per_100g === null ? '—' : (density(food) | amount)}}</td>
+      <td>{{display(food, 'kcal_per_100g') | amount}}</td>
+      <td>{{food.serving_g | amount:'—'}} g</td>
+      <td>{{food.kcal_per_100g === null ? '—' : (density(food) | amount)}}</td>
       <td class="protein">{{display(food, 'protein_per_100g') | amount}}</td>
       <td class="carbs">{{display(food, 'carbs_per_100g') | amount}}</td>
       <td class="fats">{{display(food, 'fat_per_100g') | amount}}</td>
