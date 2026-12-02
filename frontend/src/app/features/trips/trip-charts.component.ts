@@ -1,7 +1,5 @@
 import { formatAmount } from '../../shared/utils/amount';
-import { Component, computed, EventEmitter, input, Output, signal } from '@angular/core';
-import Decimal from 'decimal.js';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, EventEmitter, input, Output } from '@angular/core';
 import { Summary } from '../../core/models/models';
 import { ChartComponent } from '../../shared/components/chart.component';
 
@@ -12,13 +10,13 @@ function tooltipAmount(value: unknown, unit: string): string {
   return `${tooltipNumber.format(Number(value))} ${unit}`;
 }
 
-const macroSeries = [
-  { key: 'protein_g', name: 'Protein', kcalPerGram: 4 },
-  { key: 'carbs_g', name: 'Carbs', kcalPerGram: 4 },
-  { key: 'fat_g', name: 'Fat', kcalPerGram: 9 },
+const tripMacros = [
+  { key: 'protein_g', name: 'Protein' },
+  { key: 'carbs_g', name: 'Carbs' },
+  { key: 'fat_g', name: 'Fat' },
 ] as const;
 
-@Component({selector:'app-trip-charts',standalone:true,imports:[ChartComponent,FormsModule],template:`<div class="grid"><section class="panel"><h2>Calories by meal</h2><app-chart label="Calories by meal" [option]="mealCalories()"/></section><section class="panel"><h2>Macros by {{macroBy()}}</h2><div class="row"><select aria-label="Macro grouping" [ngModel]="macroBy()" (ngModelChange)="macroBy.set($event)"><option value="meal">Meal</option><option value="day">Day</option></select><select aria-label="Macro units" [ngModel]="macroUnits()" (ngModelChange)="macroUnits.set($event)"><option value="g">Grams</option><option value="kcal">Calorie contribution</option></select></div><app-chart label="Macro contribution" [option]="macros()"/></section></div>
+@Component({selector:'app-trip-charts',standalone:true,imports:[ChartComponent],template:`<div class="grid"><section class="panel"><h2>Calories by meal</h2><app-chart label="Calories by meal" [option]="mealCalories()"/></section><section class="panel"><h2>Trip macros by weight</h2>@if(macros(); as option){<app-chart label="Trip macro breakdown by grams" [option]="option"/>}@else{<p class="muted">No macro amounts to chart.</p>}</section></div>
   <div class="grid"><section class="panel"><h2>Energy by day</h2><app-chart label="Calories by calendar day" [option]="dailyEnergy()"/></section><section class="panel"><h2>Food weight by day</h2><app-chart label="Food grams by calendar day" [option]="dailyWeight()"/></section></div>
   <div class="grid"><section class="panel"><h2>Food remaining after each day</h2><app-chart label="Remaining edible food weight" [option]="remaining()"/></section></div>
   <section class="panel"><h2>Calorie density</h2><p class="muted">Edible grams versus kcal/g. Click a point to select a food. Unknown density is omitted.</p><app-chart label="Food weight versus calorie density" [option]="scatter()" (selectPoint)="selectScatter($event)"/>@if(selected){<p>Selected: <strong>{{selected}}</strong></p>}</section>`})
@@ -26,8 +24,6 @@ export class TripChartsComponent {
   readonly summary = input.required<Summary>();
   readonly foodAnalytics = input<{ density_scatter: Record<string, unknown>[] }>({ density_scatter: [] });
   @Output() foodSelected = new EventEmitter<number>();
-  readonly macroBy = signal<'meal' | 'day'>('meal');
-  readonly macroUnits = signal<'g' | 'kcal'>('g');
   selected = '';
 
   // Keep option references stable so change detection does not reset active charts.
@@ -46,21 +42,24 @@ export class TripChartsComponent {
   readonly dailyWeight = computed(() => this.daily('edible_g', 'g', 'Edible food'));
 
   readonly macros = computed(() => {
-    const summary = this.summary();
-    const rows = this.macroBy() === 'meal'
-      ? summary.by_meal.map(meal => ({ label: meal.meal_type, totals: meal.totals }))
-      : summary.by_day.map(day => ({ label: `Day ${day.day_number}`, totals: day.totals }));
-    const unit = this.macroUnits();
+    const totals = this.summary().totals;
+    const data = tripMacros.flatMap(({ key, name }) => {
+      const grams = totals[key];
+      return grams === null ? [] : [{ name, value: Number(grams) }];
+    });
+    if (!data.some(({ value }) => value > 0)) return null;
 
     return {
-      ...this.base(rows.map(row => row.label), unit),
-      series: macroSeries.map(({ key, name, kcalPerGram }) => ({
-        name, type: 'bar', stack: 'macros',
-        data: rows.map(({ totals }) => {
-          const grams = totals[key];
-          return grams === null || unit === 'g' ? grams : new Decimal(grams).times(kcalPerGram).toString();
-        }),
-      })),
+      tooltip: {
+        trigger: 'item', confine: true,
+        formatter: ({ name, value, percent }: { name: string; value: number; percent: number }) =>
+          `${name}: ${tooltipAmount(value, 'g')} (${percent}% of known macro grams)`,
+      },
+      legend: { bottom: 0, selectedMode: false },
+      series: [{
+        type: 'pie', radius: '72%', center: ['50%', '45%'],
+        label: { show: false }, data,
+      }],
     };
   });
 
