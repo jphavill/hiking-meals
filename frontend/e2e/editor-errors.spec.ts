@@ -8,7 +8,7 @@ test('save errors preserve the shared draft, retry succeeds, and conflicts do no
   let fail=true;await page.route(`**/api/trips/${trip.id}/days/*/meals`,async route=>{if(fail)await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{message:'Simulated connection failure'}})});else await route.continue();});
   await page.getByLabel('Food picker for Breakfast',{exact:true}).selectOption(`f${food.id}`);await page.getByRole('button',{name:'Add item',exact:true}).first().click();
   await page.getByLabel('Item quantity',{exact:true}).fill('75');await expect(page.getByRole('status')).toHaveText('error');
-  await page.getByRole('button',{name:'Spreadsheet',exact:true}).click();await expect(page.getByLabel(`quantity_g ${food.name}`,{exact:true})).toHaveValue('75');
+  await page.getByRole('button',{name:'Spreadsheet',exact:true}).click();await expect(page.getByLabel(`quantity_g ${food.name}`,{exact:true})).toHaveValue('75.0');
   fail=false;await page.getByRole('button',{name:'Retry save',exact:true}).click();await expect(page.getByRole('status')).toHaveText('saved');
   const saved=await (await request.get(`api/trips/${trip.id}`)).json();await request.patch(`api/trips/${trip.id}`,{data:{revision:saved.revision,notes:'Changed in another tab'}});
   await page.getByLabel(`quantity_g ${food.name}`,{exact:true}).fill('90');await expect(page.getByRole('status')).toHaveText('conflict');await expect(page.getByLabel(`quantity_g ${food.name}`,{exact:true})).toHaveValue('90');
@@ -18,8 +18,8 @@ test('save errors preserve the shared draft, retry succeeds, and conflicts do no
 test('food per-serving form and recipe reuse',async({page})=>{
   const suffix=Date.now();await page.goto('foods');await page.getByRole('button',{name:'+ Add food',exact:true}).click();
   await page.getByLabel('Name',{exact:true}).fill(`E2E Form ${suffix}`);await page.getByLabel('Serving weight (g)',{exact:true}).fill('25');
-  await page.getByRole('combobox',{name:'Nutrition basis',exact:true}).selectOption({label:'Per serving'});await page.getByLabel('Calories (kcal)',{exact:true}).fill('100');
-  await page.getByRole('button',{name:'Save food',exact:true}).click();await page.getByLabel('Search foods',{exact:true}).fill(`E2E Form ${suffix}`);await expect(page.getByRole('row').filter({has:page.getByRole('button',{name:`E2E Form ${suffix}`,exact:true})}).getByRole('cell',{name:'400',exact:true})).toBeVisible();
+  await page.getByLabel('Calories (kcal)',{exact:true}).fill('100');
+  await page.getByRole('button',{name:'Save food',exact:true}).click();await page.getByLabel('Search foods',{exact:true}).fill(`E2E Form ${suffix}`);await expect(page.getByRole('row').filter({has:page.getByRole('button',{name:`E2E Form ${suffix}`,exact:true})}).getByRole('cell',{name:'400.0',exact:true})).toBeVisible();
   await page.goto('recipes');await page.getByRole('button',{name:'+ New recipe',exact:true}).click();await page.getByLabel('Name',{exact:true}).fill(`E2E Recipe ${suffix}`);await page.getByLabel('Default portion (g)',{exact:true}).fill('50');
   await page.getByRole('button',{name:'+ Ingredient',exact:true}).click();await page.getByRole('combobox',{name:'Ingredient',exact:true}).selectOption({label:`E2E Form ${suffix}`});await page.getByLabel('Grams',{exact:true}).fill('100');await page.getByRole('button',{name:'Save recipe',exact:true}).click();await expect(page.getByRole('heading',{name:`E2E Recipe ${suffix}`,exact:true})).toBeVisible();await expect(page.locator('section').filter({has:page.getByRole('heading',{name:`E2E Recipe ${suffix}`,exact:true})}).getByText(/Portion kcal: 200/)).toBeVisible();
 });

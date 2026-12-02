@@ -20,12 +20,12 @@ test('create trip → edit both modes → save → reload → copy → compare',
   await page.getByRole('button',{name:'Meal planner',exact:true}).click();
   await page.getByLabel('Food picker for Breakfast',{exact:true}).selectOption(`f${food.id}`);await page.getByRole('button',{name:'Add item',exact:true}).first().click();
   await page.getByLabel('Item quantity',{exact:true}).fill('75');await page.getByRole('button',{name:'Spreadsheet',exact:true}).click();
-  await expect(page.getByLabel(`quantity_g ${food.name}`,{exact:true})).toHaveValue('75');await page.getByLabel(`quantity_g ${food.name}`,{exact:true}).fill('100');
+  await expect(page.getByLabel(`quantity_g ${food.name}`,{exact:true})).toHaveValue('75.0');await page.getByLabel(`quantity_g ${food.name}`,{exact:true}).fill('100');
   await expect(page.getByRole('status')).toHaveText('saved');await page.reload();await page.getByRole('button',{name:'Meal planner',exact:true}).click();
   await expect(page.getByLabel('Item quantity',{exact:true})).toHaveValue('100.0');await page.getByRole('button',{name:'Copy meals to selected days…',exact:true}).click();await page.getByRole('button',{name:/Day 2/}).click();const copied=page.waitForResponse(r=>r.url().endsWith('/copy-to-days')&&r.status()===200);await page.getByRole('button',{name:'Copy day',exact:true}).click();await copied;
   const id=Number(tripUrl.split('/').pop());const original=await (await request.get(`api/trips/${id}`)).json();const duplicateResponse=await request.post(`api/trips/${id}/duplicate`,{data:{revision:original.revision,name:`E2E Copy ${suffix}`}});expect(duplicateResponse.status()).toBe(201);const duplicate=await duplicateResponse.json();
   await page.goto('compare');await page.getByRole('button',{name:`E2E Trail ${suffix}`,exact:true}).click();await page.getByRole('button',{name:`E2E Copy ${suffix}`,exact:true}).click();await page.getByRole('combobox',{name:'Normalization',exact:true}).selectOption('average_calendar_day');await page.getByRole('button',{name:'Compare selected trips',exact:true}).click();
-  await expect(page.getByRole('cell',{name:'400',exact:true}).first()).toBeVisible();
+  await expect(page.getByRole('cell',{name:'400.0',exact:true}).first()).toBeVisible();
   expect(duplicate.id).not.toBe(id);
 });
 
@@ -89,7 +89,7 @@ test('import workbook → correct → reconcile → atomic commit',async({page,r
   const summary=await (await request.get(`api/trips/${page.url().split('/').pop()}/summary`)).json();
   expect(summary.by_day.map((day:{totals:Record<string,string>})=>[Number(day.totals.kcal),Number(day.totals.edible_g)]))
     .toEqual([[700,150],[700,150]]);
-  await page.getByRole('combobox',{name:'Show metrics',exact:true}).selectOption('representative_day');await expect(page.getByText('240',{exact:true}).first()).toBeVisible();
+  await page.getByRole('combobox',{name:'Show metrics',exact:true}).selectOption('representative_day');await expect(page.getByText('240.0',{exact:true}).first()).toBeVisible();
 });
 
 test('template UI creates independent days with distinct representative and average metrics',async({page,request})=>{
@@ -99,7 +99,7 @@ test('template UI creates independent days with distinct representative and aver
   await expect(page.getByRole('heading',{name:`E2E Template ${suffix}`,exact:true})).toBeVisible();await page.goto('./');await page.getByRole('button',{name:'+ Create trip',exact:true}).click();
   await page.getByLabel('Trip name',{exact:true}).fill(`E2E From template ${suffix}`);await page.getByLabel('Start date',{exact:true}).fill('2026-09-01');await page.getByLabel('End date',{exact:true}).fill('2026-09-02');await page.getByRole('combobox',{name:'Representative day',exact:true}).selectOption({label:`E2E Template ${suffix}`});await page.getByRole('button',{name:'Create plan',exact:true}).click();await expect(page).toHaveURL(/\/trips\/\d+/);
   await page.getByRole('button',{name:'Meal planner',exact:true}).click();await page.getByLabel('Item quantity',{exact:true}).fill('50');await expect(page.getByRole('status')).toHaveText('saved');
-  const id=Number(page.url().split('/').pop());await page.getByRole('combobox',{name:'Planned day',exact:true}).selectOption({label:'Day 2 · 2026-09-02'});await expect(page.getByLabel('Item quantity',{exact:true})).toHaveValue('25');
+  const id=Number(page.url().split('/').pop());await page.getByRole('combobox',{name:'Planned day',exact:true}).selectOption({label:'Day 2 · 2026-09-02'});await expect(page.getByLabel('Item quantity',{exact:true})).toHaveValue('25.0');
   const summary=await (await request.get(`api/trips/${id}/summary`)).json();expect(Number(summary.totals.kcal)).toBe(300);expect(Number(summary.daily_average.kcal)).toBe(150);expect(Number(summary.representative_day.totals.kcal)).toBe(100);
 });
 

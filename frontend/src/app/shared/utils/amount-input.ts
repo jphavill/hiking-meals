@@ -22,7 +22,7 @@ export class AmountInput implements ControlValueAccessor {
   registerOnChange(fn: (value: number | null) => void) { this.change = fn; }
   registerOnTouched(fn: () => void) { this.touched = fn; }
   setDisabledState(disabled: boolean) { this.element.disabled = disabled; }
-  focus() { this.focused = true; this.render(); }
+  focus() { this.focused = true; this.render(); this.element.select(); }
   input() {
     this.value = this.element.value || null;
     this.change(this.value === null ? null : Number(this.value));
