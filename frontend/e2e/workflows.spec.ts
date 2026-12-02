@@ -122,6 +122,13 @@ test('library displays and edits nutrition per serving', async ({page, request})
   await page.getByLabel('Protein (g)', {exact: true}).fill('4.5');
   await page.getByRole('button', {name: 'Save food'}).click();
   await expect(cells.nth(4)).toHaveText('4.5');
+
+  await expect(cells).toHaveCount(7);
+  const deleteFood = cells.first().getByRole('button', {name: 'Delete ' + name, exact: true});
+  page.once('dialog', dialog => dialog.accept());
+  await deleteFood.click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('cell', {name: /No foods yet/})).toHaveAttribute('colspan', '7');
 });
 
 test('library sorts by the selected column and reverses on a second click', async ({page, request}) => {

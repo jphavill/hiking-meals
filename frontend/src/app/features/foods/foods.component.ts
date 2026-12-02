@@ -49,9 +49,6 @@ type FoodSort = typeof foodColumns[number]['sort'];
     .sortable-heading:not(:first-child) {
       width: 6rem;
     }
-    .food-actions {
-      width: 4.3rem;
-    }
     .sortable-heading button {
       width: 100%;
       padding: 12px;
@@ -71,15 +68,27 @@ type FoodSort = typeof foodColumns[number]['sort'];
       margin-inline-start: 4px;
       text-align: center;
     }
+    .food-name-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 100%;
+    }
+    .food-name-actions .secondary {
+      min-width: 0;
+      text-align: start;
+    }
     .delete-food {
       display: inline-grid;
+      flex: none;
       place-items: center;
-      width: 40px;
-      height: 40px;
+      width: 24px;
+      height: 24px;
       padding: 0;
+      border-radius: 50%;
       background: #f7dddd;
       color: #8c3025;
-      font-size: 1.4rem;
+      font-size: 1rem;
       line-height: 1;
     }
     .delete-food:hover {
@@ -101,17 +110,21 @@ type FoodSort = typeof foodColumns[number]['sort'];
           <button type="button" (click)="sortBy(column.sort)">{{column.label}}<span class="sort-arrow" aria-hidden="true">{{sort === column.sort ? (descending ? '↓' : '↑') : ''}}</span></button>
         </th>
       }
-      <th scope="col" class="food-actions" aria-label="Actions"></th></tr></thead><tbody>
-      @for(food of foods; track food.id){<tr><td><button class="secondary" (click)="edit(food)">{{food.name}}</button></td>
+      </tr></thead><tbody>
+      @for(food of foods; track food.id){<tr>
+      <td><div class="food-name-actions">
+        <button type="button" class="secondary" (click)="edit(food)">{{food.name}}</button>
+        <button type="button" class="delete-food" [attr.aria-label]="'Delete ' + food.name" title="Delete food"
+          (click)="deleteFood(food)"><span aria-hidden="true">×</span></button>
+      </div></td>
       <td>{{display(food, 'kcal_per_100g') | amount}}</td>
       <td>{{food.serving_g | amount:'—'}} g</td>
       <td>{{food.kcal_per_100g === null ? '—' : (density(food) | amount)}}</td>
       <td class="protein">{{display(food, 'protein_per_100g') | amount}}</td>
       <td class="carbs">{{display(food, 'carbs_per_100g') | amount}}</td>
       <td class="fats">{{display(food, 'fat_per_100g') | amount}}</td>
-      <td><button type="button" class="delete-food" [attr.aria-label]="'Delete ' + food.name" title="Delete food"
-        (click)="deleteFood(food)"><span aria-hidden="true">×</span></button></td></tr>}
-      @empty{<tr><td [attr.colspan]="columns.length + 1">No foods yet. Add one or import a workbook.</td></tr>}</tbody></table>
+      </tr>}
+      @empty{<tr><td [attr.colspan]="columns.length">No foods yet. Add one or import a workbook.</td></tr>}</tbody></table>
       <div class="toolbar"><button class="secondary" [disabled]="offset===0" (click)="page(-1)">Previous</button><span>{{offset + 1}}–{{offset + foods.length}} of {{total}}</span><button class="secondary" [disabled]="offset+foods.length>=total" (click)="page(1)">Next</button></div></div>`})
 export class FoodsComponent implements OnInit {
   api = inject(ApiService); fb = inject(FormBuilder); foods: Food[] = []; total=0; offset=0;
