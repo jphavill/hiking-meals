@@ -18,7 +18,7 @@ import { TripChartsComponent } from './trip-charts.component';
     @if(summary){<app-metrics [values]="normalization==='representative_day' ? (summary.representative_day?.totals??null) : normalization==='daily_average' ? summary.daily_average : summary.totals"/>
     @if(normalization==='representative_day'&&!summary.representative_day){<p class="notice">No representative template was selected for this trip.</p>}
     <p class="muted">Average uses all {{summary.calendar_days}} inclusive calendar days; partial arrival/departure days each count as one. Representative-day metrics are a snapshot of the selected template, not the trip divided by its length. Refresh explicitly updates item and representative-day nutrition.</p>
-    <div class="panel"><h2>Weight boundaries</h2><p>Edible food: {{summary.totals.edible_g | amount}} g · Packaging: {{summary.totals.packaging_g | amount}} g · Water obtained on trail: {{summary.totals.water_g | amount}} g (not included in food density).</p></div><app-trip-charts [summary]="summary" [foodAnalytics]="foodAnalytics"/>}
+    <app-trip-charts [summary]="summary" [foodAnalytics]="foodAnalytics"/>}
   }
   @if(tab==='Meal planner'){
     <div class="toolbar"><label>Planned day<select [ngModel]="selected?.id" (ngModelChange)="selectDay($event)">@for(d of trip.days;track d.id){<option [ngValue]="d.id">Day {{d.day_number}} · {{d.date}} {{d.label||''}}</option>}</select></label><button class="secondary" (click)="copy()" [disabled]="draft.unsaved">Copy meals to selected days…</button></div>
