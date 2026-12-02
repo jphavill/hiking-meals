@@ -71,12 +71,20 @@ type FoodSort = typeof foodColumns[number]['sort'];
     .food-name-actions {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
       max-width: 100%;
+      padding-inline-end: 8px;
+      border-radius: 6px;
+      background: #e3eade;
+      color: #294b39;
     }
-    .food-name-actions .secondary {
+    .food-name-button {
       min-width: 0;
+      background: transparent;
+      color: inherit;
       text-align: start;
+    }
+    .food-name-button:hover {
+      background: rgb(0 0 0 / 5%);
     }
     .delete-food {
       display: inline-grid;
@@ -86,13 +94,25 @@ type FoodSort = typeof foodColumns[number]['sort'];
       height: 24px;
       padding: 0;
       border-radius: 50%;
-      background: #f7dddd;
-      color: #8c3025;
-      font-size: 1rem;
-      line-height: 1;
+      background: #d1decc;
+      color: inherit;
     }
     .delete-food:hover {
-      background: #f2caca;
+      background: #bccfb5;
+    }
+    .delete-food::before, .delete-food::after {
+      content: '';
+      grid-area: 1 / 1;
+      width: 10px;
+      height: 2px;
+      border-radius: 1px;
+      background: currentColor;
+    }
+    .delete-food::before {
+      transform: rotate(45deg);
+    }
+    .delete-food::after {
+      transform: rotate(-45deg);
     }
   `],
   template: `<div class="toolbar"><div><h1>Food library</h1><p>Your trail staples, with nutrition you trust.</p></div><button (click)="edit()">+ Add food</button></div>
@@ -113,9 +133,9 @@ type FoodSort = typeof foodColumns[number]['sort'];
       </tr></thead><tbody>
       @for(food of foods; track food.id){<tr>
       <td><div class="food-name-actions">
-        <button type="button" class="secondary" (click)="edit(food)">{{food.name}}</button>
+        <button type="button" class="food-name-button" (click)="edit(food)">{{food.name}}</button>
         <button type="button" class="delete-food" [attr.aria-label]="'Delete ' + food.name" title="Delete food"
-          (click)="deleteFood(food)"><span aria-hidden="true">×</span></button>
+          (click)="deleteFood(food)"></button>
       </div></td>
       <td>{{display(food, 'kcal_per_100g') | amount}}</td>
       <td>{{food.serving_g | amount:'—'}} g</td>
