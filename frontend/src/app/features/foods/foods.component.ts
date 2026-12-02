@@ -8,13 +8,13 @@ import { Food, Page } from '../../core/models/models';
 import { normalizeFood, nutrientFields } from '../../shared/utils/food-form';
 
 const foodColumns = [
-  {label: 'Food', sort: 'name'},
-  {label: 'kcal', sort: 'kcal_per_serving'},
-  {label: 'Protein', sort: 'protein_per_serving'},
-  {label: 'Carbs', sort: 'carbs_per_serving'},
-  {label: 'Fats', sort: 'fat_per_serving'},
-  {label: 'kcal / g', sort: 'kcal_per_100g'},
-  {label: 'Serving', sort: 'serving_g'},
+  {label: 'Food', sort: 'name', outline: ''},
+  {label: 'kcal', sort: 'kcal_per_serving', outline: 'energy energy-start'},
+  {label: 'Serving', sort: 'serving_g', outline: 'energy'},
+  {label: 'kcal / g', sort: 'kcal_per_100g', outline: 'energy energy-end'},
+  {label: 'Protein', sort: 'protein_per_serving', outline: 'protein'},
+  {label: 'Carbs', sort: 'carbs_per_serving', outline: 'carbs'},
+  {label: 'Fats', sort: 'fat_per_serving', outline: 'fats'},
 ] as const;
 type FoodSort = typeof foodColumns[number]['sort'];
 
@@ -36,6 +36,21 @@ type FoodSort = typeof foodColumns[number]['sort'];
     .foods-table {
       min-width: 49rem;
       table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .energy { --column-outline: #c8daed; }
+    .protein { --column-outline: #efc6c8; }
+    .carbs { --column-outline: #c5dec8; }
+    .fats { --column-outline: #eddfa6; }
+    .foods-table th {
+      border-block-start: 1px solid var(--column-outline, transparent);
+    }
+    .energy-start, .protein, .carbs, .fats {
+      border-inline-start: 1px solid var(--column-outline);
+    }
+    .energy-end, .protein, .carbs, .fats {
+      border-inline-end: 1px solid var(--column-outline);
     }
     .foods-table td {
       overflow-wrap: anywhere;
@@ -94,14 +109,19 @@ type FoodSort = typeof foodColumns[number]['sort'];
       <div class="row"><button [disabled]="form.invalid || busy">Save food</button><button type="button" class="secondary" (click)="editing=false">Cancel</button></div></form>}
     <div class="table-wrap panel"><table class="foods-table"><thead><tr>
       @for(column of columns; track column.sort) {
-        <th scope="col" class="sortable-heading" [attr.aria-sort]="sort === column.sort ? (descending ? 'descending' : 'ascending') : null">
+        <th scope="col" class="sortable-heading" [class]="column.outline" [attr.aria-sort]="sort === column.sort ? (descending ? 'descending' : 'ascending') : null">
           <button type="button" (click)="sortBy(column.sort)">{{column.label}}<span class="sort-arrow" aria-hidden="true">{{sort === column.sort ? (descending ? '↓' : '↑') : ''}}</span></button>
         </th>
       }
       <th scope="col" class="food-actions" aria-label="Actions"></th></tr></thead><tbody>
       @for(food of foods; track food.id){<tr><td><button class="secondary" (click)="edit(food)">{{food.name}}</button></td>
-      @for(field of tableFields; track field){<td>{{display(food, field) | amount}}</td>}
-      <td>{{food.kcal_per_100g === null ? '—' : (density(food) | amount)}}</td><td>{{food.serving_g | amount:'—'}} g</td><td><button type="button" class="delete-food" [attr.aria-label]="'Delete ' + food.name" title="Delete food"
+      <td class="energy energy-start">{{display(food, 'kcal_per_100g') | amount}}</td>
+      <td class="energy">{{food.serving_g | amount:'—'}} g</td>
+      <td class="energy energy-end">{{food.kcal_per_100g === null ? '—' : (density(food) | amount)}}</td>
+      <td class="protein">{{display(food, 'protein_per_100g') | amount}}</td>
+      <td class="carbs">{{display(food, 'carbs_per_100g') | amount}}</td>
+      <td class="fats">{{display(food, 'fat_per_100g') | amount}}</td>
+      <td><button type="button" class="delete-food" [attr.aria-label]="'Delete ' + food.name" title="Delete food"
         (click)="deleteFood(food)"><span aria-hidden="true">×</span></button></td></tr>}
       @empty{<tr><td [attr.colspan]="columns.length + 1">No foods yet. Add one or import a workbook.</td></tr>}</tbody></table>
       <div class="toolbar"><button class="secondary" [disabled]="offset===0" (click)="page(-1)">Previous</button><span>{{offset + 1}}–{{offset + foods.length}} of {{total}}</span><button class="secondary" [disabled]="offset+foods.length>=total" (click)="page(1)">Next</button></div></div>`})
@@ -109,7 +129,6 @@ export class FoodsComponent implements OnInit {
   api = inject(ApiService); fb = inject(FormBuilder); foods: Food[] = []; total=0; offset=0;
   query=''; sort: FoodSort='name'; descending=true; error=''; editing=false; editingId: number | null=null; busy=false;
   columns = foodColumns;
-  tableFields = nutrientFields.slice(0, 4);
   fields = nutrientFields; labels=['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Sodium (mg)'];
   form = this.fb.group({name: ['', Validators.required], serving_g: [null as number | null, Validators.required], kcal_per_100g: [null as number | null], protein_per_100g: [null as number | null], carbs_per_100g: [null as number | null], fat_per_100g: [null as number | null], sodium_mg_per_100g: [null as number | null], notes: ['']});
   private request=0;

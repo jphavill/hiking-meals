@@ -113,15 +113,15 @@ test('library displays and edits nutrition per serving', async ({page, request})
   await page.goto('foods');
   await page.getByLabel('Search foods').fill(name);
   const row = page.getByRole('row').filter({hasText: name});
-  const macros = row.getByRole('cell');
-  await expect(macros.nth(2)).toHaveText('5.0');
-  await expect(macros.nth(3)).toHaveText('0');
-  await expect(macros.nth(4)).toHaveText('3.0');
+  const cells = row.getByRole('cell');
+  await expect(cells.nth(4)).toHaveText('5.0');
+  await expect(cells.nth(5)).toHaveText('0');
+  await expect(cells.nth(6)).toHaveText('3.0');
   await row.getByRole('button', {name, exact: true}).click();
   await expect(page.getByLabel('Protein (g)', {exact: true})).toHaveValue('5.0');
   await page.getByLabel('Protein (g)', {exact: true}).fill('4.5');
   await page.getByRole('button', {name: 'Save food'}).click();
-  await expect(macros.nth(2)).toHaveText('4.5');
+  await expect(cells.nth(4)).toHaveText('4.5');
 });
 
 test('library sorts by the selected column and reverses on a second click', async ({page, request}) => {
@@ -149,12 +149,14 @@ test('library sorts by the selected column and reverses on a second click', asyn
   const ascendingOrders = [
     ['Food', [0, 1, 2]],
     ['kcal', [1, 2, 0]],
+    ['Serving', [1, 2, 0]],
+    ['kcal / g', [0, 2, 1]],
     ['Protein', [1, 0, 2]],
     ['Carbs', [2, 1, 0]],
     ['Fats', [2, 0, 1]],
-    ['kcal / g', [0, 2, 1]],
-    ['Serving', [1, 2, 0]],
   ] as const;
+  await expect(page.getByRole('columnheader').getByRole('button'))
+    .toHaveText(ascendingOrders.map(([label]) => label === 'Food' ? /^Food\s*↓$/ : label));
   for (const [label, order] of ascendingOrders) {
     const button = page.getByRole('button', {name: label, exact: true});
     const header = page.getByRole('columnheader').filter({has: button});
