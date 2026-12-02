@@ -54,14 +54,13 @@ const macroMetrics = [
   styles: [`
     .metric-groups {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
       gap: 12px;
       margin: 20px 0;
     }
     .metric-group {
       display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(0, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px 12px;
       margin: 0;
       padding: 12px 16px;
@@ -69,12 +68,6 @@ const macroMetrics = [
     .metric-group dd { margin: 0; }
     .metric-group strong { display: inline; font-size: 1.28rem; margin-inline-end: 0.25em; }
     .metric-group dd span { white-space: nowrap; font-size: 0.88rem; }
-    @media (max-width: 480px) {
-      .metric-group {
-        grid-auto-flow: row;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
   `],
 })
 export class MetricsComponent {
