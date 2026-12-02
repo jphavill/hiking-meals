@@ -125,6 +125,9 @@ test('library displays and edits nutrition per serving', async ({page, request})
 
   await expect(cells).toHaveCount(7);
   const deleteFood = cells.first().getByRole('button', {name: 'Delete ' + name, exact: true});
+  await expect(deleteFood).toHaveCSS('opacity', '0');
+  await cells.first().getByRole('button', {name, exact: true}).hover();
+  await expect(deleteFood).toHaveCSS('opacity', '1');
   page.once('dialog', dialog => dialog.accept());
   await deleteFood.click();
   await expect(row).toHaveCount(0);

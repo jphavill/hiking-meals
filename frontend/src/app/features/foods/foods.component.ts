@@ -77,14 +77,11 @@ type FoodSort = typeof foodColumns[number]['sort'];
       background: #e3eade;
       color: #294b39;
     }
-    .food-name-button {
+    .food-name-button, .food-name-button:hover {
       min-width: 0;
       background: transparent;
       color: inherit;
       text-align: start;
-    }
-    .food-name-button:hover {
-      background: rgb(0 0 0 / 5%);
     }
     .delete-food {
       display: inline-grid;
@@ -113,6 +110,33 @@ type FoodSort = typeof foodColumns[number]['sort'];
     }
     .delete-food::after {
       transform: rotate(-45deg);
+    }
+    @media (hover: hover) {
+      .food-name-actions {
+        padding-inline-end: 0;
+        transition: padding-inline-end 180ms ease, background-color 180ms ease;
+      }
+      .food-name-actions:is(:hover, :focus-within) {
+        padding-inline-end: 8px;
+        background: #d5dfd0;
+      }
+      .delete-food {
+        width: 0;
+        opacity: 0;
+        pointer-events: none;
+        transition: width 180ms ease, opacity 65ms ease;
+      }
+      .food-name-actions:is(:hover, :focus-within) .delete-food {
+        width: 24px;
+        opacity: 1;
+        pointer-events: auto;
+        transition-delay: 0ms, 115ms;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .food-name-actions, .delete-food {
+        transition: none;
+      }
     }
   `],
   template: `<div class="toolbar"><div><h1>Food library</h1><p>Your trail staples, with nutrition you trust.</p></div><button (click)="edit()">+ Add food</button></div>
