@@ -2,9 +2,11 @@
 
 ## Routine project commands
 
-Use `./scripts/flow test` for the project test suites. Stage intended files, then use
+Run `make format-backend` to apply Ruff's safe fixes. Run `./scripts/flow test` for local release checks.
+Dev and prod releases use local checks on the Mac before contacting the deployment host.
+Use `make check-release RELEASE_ENV=prod` to run the production checks locally. Stage intended files, then use
 `./scripts/flow publish -m "message"` to commit and push, or
-`./scripts/flow release-dev -m "message"` for a tested push, dev deploy, and Odin check.
+`./scripts/flow release-dev -m "message"` to apply Ruff fixes, test locally, push, deploy to dev, and verify in Odin.
 Use `./scripts/flow deploy-dev <ref>` for a published commit. For verification alone,
 use `./scripts/flow verify dev <ref>` or `./scripts/flow verify prod <ref>`.
 Report the single result line. On failure, read the tail of the reported log.

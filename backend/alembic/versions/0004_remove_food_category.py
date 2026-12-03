@@ -1,7 +1,8 @@
 """Remove food categories from library rows and saved snapshots."""
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
+
+from alembic import op
 
 revision = "0004"
 down_revision = "0003"

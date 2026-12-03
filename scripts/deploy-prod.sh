@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+make check-release RELEASE_ENV=prod
 docker compose config --quiet
 docker compose build backend frontend
 docker compose up -d --wait postgres

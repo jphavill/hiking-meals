@@ -41,7 +41,7 @@ are installed, run these commands from the app checkout.
 ```sh
 make live-dev                        # hot reload from the working tree
 make deploy-dev REF=<published-sha>  # serve a committed build
-make deploy-prod REF=<main-sha>      # run both test suites and release GitHub main
+make deploy-prod REF=<main-sha>      # check locally, then release the selected main commit
 make status-dev
 make status-prod
 make backup-prod
@@ -58,6 +58,8 @@ the route from Darman and deploy it again to withdraw public access while keepin
 instance on Tailscale.
 
 ## Host tooling
+
+The production gate runs Playwright with Node.js 22 and npm on the Mac.
 
 ```sh
 python3.14 -m venv .venv # Python 3.12+ required
@@ -94,7 +96,9 @@ Use the configured database credentials in the PostgreSQL example. PostgreSQL te
 isolated schemas, run the same API tests against PostgreSQL and SQLite, and test clean upgrade/downgrade,
 JSONB, foreign keys and numeric constraints. The database name must end in `_test`. Browser tests write
 clearly named E2E example trips into the running local app; use a disposable local database for CI.
-GitHub Actions runs lint/tests/build, PostgreSQL migration checks and both browser workflows.
+Use `make format-backend` to apply Ruff's safe fixes. `make check-release` runs lint and tests
+for dev. `make check-release RELEASE_ENV=prod` also builds Angular, checks migrations and runs
+PostgreSQL integration and Chromium browser tests against a disposable local Compose stack.
 
 ## Standalone compiled app
 

@@ -37,8 +37,7 @@ test-frontend:
 	elif [ "$(FRONTEND_MODE)" = cached ]; then docker build --target test -t $(APP)-frontend-test frontend && \
 	  docker run --rm $(APP)-frontend-test npm test -- $(FRONTEND_TEST_ARGS); \
 	else echo 'FRONTEND_MODE must be local or cached'; exit 1; fi
-lint:
-	. $(VENV_ACTIVATE) && cd backend && ruff check .
+lint: lint-backend
 	cd frontend && npm run lint
 build:
 	cd frontend && npm run build
@@ -54,3 +53,25 @@ deploy-dev live-dev sync-dev status-dev logs-dev rollback-dev:
 	"$(APPCTL)" $(firstword $(subst -, ,$@)) $(APP) --ref "$(or $(REF),HEAD)"
 deploy-prod status-prod logs-prod rollback-prod backup-prod:
 	"$(APPCTL)" $(firstword $(subst -, ,$@)) $(APP) --env prod --ref "$(or $(REF),HEAD)"
+
+RUFF ?= docker run --rm --user "$$(id -u):$$(id -g)" --mount "type=bind,source=$(CURDIR)/backend,target=/repo/backend" --workdir /repo ghcr.io/astral-sh/ruff:0.14.6
+RELEASE_ENV ?= dev
+
+.PHONY: format-backend lint-backend check-release
+format-backend:
+	$(RUFF) check --no-cache --extend-select I --fix backend
+
+lint-backend:
+	$(RUFF) check --no-cache --extend-select I backend
+
+check-release: lint-backend
+ifeq ($(RELEASE_ENV),prod)
+	bash scripts/test-release.sh
+else
+	$(MAKE) test SERVICE=all BACKEND_MODE=container FRONTEND_MODE=cached
+	docker run --rm $(APP)-frontend-test npm run lint
+endif
+
+.PHONY: release-dev
+release-dev:
+	"$(APPCTL)" release-dev $(APP) --ref "$(or $(REF),HEAD)"

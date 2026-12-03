@@ -102,24 +102,32 @@ def main():
                         or run("git", "ls-files", "--others", "--exclude-standard", capture=True)):
                     raise Failure("stage intended files and use a clean checkout for release-dev")
             staged = run("git", "diff", "--cached", "--name-only", capture=True)
+            if staged and not opt.message:
+                raise Failure("supply -m to commit staged changes")
+            if action == "release-dev":
+                phase = "format-backend"
+                run("make", "format-backend")
+                if run("git", "diff", "--name-only", capture=True):
+                    if not opt.message:
+                        raise Failure("Ruff applied fixes. Re-run with -m to commit them.")
+                    run("git", "add", "-u", "--", "backend")
+                staged = run("git", "diff", "--cached", "--name-only", capture=True)
             if staged:
-                if not opt.message:
-                    raise Failure("supply -m to commit staged changes")
                 phase = "commit"
                 run("git", "commit", "-m", opt.message)
         sha = run("git", "rev-parse", "--verify", "--end-of-options",
                   getattr(opt, "ref", "HEAD") + "^{commit}", capture=True)
         if action == "release-dev" and run("git", "status", "--porcelain", capture=True):
             raise Failure("release-dev needs a clean checkout to test the selected commit")
-        if action in ("release-dev", "test"):
+        if action == "test":
             phase = "test"
-            run("make", "-B", "test")
-        if action in ("release-dev", "publish"):
+            run("make", "check-release")
+        if action == "publish":
             phase = "push"
             run("git", "push", "origin", sha + ":refs/heads/" + branch)
         if action in ("release-dev", "deploy-dev"):
-            phase = "deploy-dev"
-            run("make", "-B", "deploy-dev", "REF=" + sha)
+            phase = action
+            run("make", action, "REF=" + sha)
         detail = ""
         if action in ("release-dev", "deploy-dev", "verify"):
             phase = "verify"
