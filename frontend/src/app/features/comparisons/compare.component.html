@@ -1,0 +1,99 @@
+<h1>Compare trips</h1>
+@if (error) { <p class="error" role="alert">{{error}}</p> }
+
+<section class="panel" aria-label="Trips and comparison scope">
+  <div class="form-grid">
+    @for (trip of trips; track trip.id) {
+      <button type="button" class="toggle" [attr.aria-pressed]="selected.has(trip.id)"
+        [disabled]="selected.size === 20 && !selected.has(trip.id)" (click)="toggle(trip.id)">{{trip.name}}</button>
+    } @empty { <p>Create at least two saved trips to compare.</p> }
+  </div>
+  <div class="row">
+    <label>Normalization
+      <select [(ngModel)]="normalization" (change)="changeNormalization()">
+        <option value="total_trip">Full trip</option>
+        <option value="average_calendar_day">Average calendar day</option>
+        <option value="representative_hiking_day">Representative hiking day</option>
+      </select>
+    </label>
+    <button type="button" (click)="compare()" [disabled]="!valid() || busy">Compare selected trips</button>
+    <span class="muted">{{selected.size}} selected · Choose 2–20 trips</span>
+  </div>
+</section>
+
+@if (result()) {
+  <div class="chart-grid compare-charts">
+    <section class="panel">
+      <h2>Nutrient density per 100 g</h2>
+      <div class="radar-controls" role="group" aria-label="Choose up to four radar series">
+        @for (entry of entries(); track entry.trip_id) {
+          @if (entry.metrics) {
+            <label><input type="checkbox" [checked]="radarIds().includes(entry.trip_id)"
+              [disabled]="radarIds().length >= 4 && !radarIds().includes(entry.trip_id)"
+              (change)="toggleRadar(entry.trip_id)"><span class="chart-swatch" [style.background]="entry.color"></span>{{entry.name}}</label>
+          }
+        }
+      </div>
+      @if (radarSeries().length) { <app-nutrition-radar [series]="radarSeries()"/> }
+      @else { <p class="muted">Select up to four trips with data for this scope.</p> }
+    </section>
+    <section class="panel">
+      <h2>Trip macro map</h2>
+      <app-macro-map [series]="macroSeries()" [inspectable]="true"/>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Packed food weight</h2>
+    <div class="row muted" aria-label="Weight legend">
+      <span class="weight-legend"><span class="solid"></span>Edible</span>
+      <span class="weight-legend"><span class="hatched"></span>Packaging</span>
+    </div>
+    <div class="weight-bars">
+      @for (entry of entries(); track entry.trip_id) {
+        @let weight = entry.weight;
+        <div [style.--series-color]="entry.color">
+          <div class="weight-label"><strong>{{entry.name}}</strong>
+            <span class="muted">{{measure(weight.edible, 'g')}} edible · {{measure(weight.packaging, 'g')}} packaging ·
+              {{measure(weight.packed, 'g')}} packed</span>
+          </div>
+          @if (weight.edible !== null) {
+            <div class="composition-track" aria-hidden="true">
+              <span class="solid" [style.width.%]="100 * weight.edible / largestWeight()"></span>
+              @if (weight.packaging !== null) {
+                <span class="hatched" [style.width.%]="100 * weight.packaging / largestWeight()"></span>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Exact comparison</h2>
+    <div class="table-wrap">
+      <table class="exact-table">
+        <thead><tr><th scope="col">Metric</th>
+          @for (entry of entries(); track entry.trip_id) {
+            <th scope="col"><span class="chart-swatch" [style.background]="entry.color"></span> {{entry.name}}</th>
+          }
+        </tr></thead>
+        <tbody>
+          @for (row of rows; track row.label) {
+            <tr><th scope="row">{{row.label}}</th>
+              @for (entry of entries(); track entry.trip_id) {
+                <td>{{entry.metrics ? measure(row.value(entry.metrics), '', true) : 'Not set'}}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="chart-grid compare-charts">
+    <section class="panel"><h2>Energy comparison</h2><app-chart label="Selected scope calories by trip" [option]="energyChart()"/></section>
+    <section class="panel"><h2>Meal distribution</h2><app-chart label="Selected scope meal calories by trip" [option]="mealChart()"/></section>
+  </div>
+}

@@ -25,7 +25,7 @@ test('create trip → edit both modes → save → reload → copy → compare',
   await expect(page.getByLabel('Item quantity',{exact:true})).toHaveValue('100.0');await page.getByRole('button',{name:'Copy meals to selected days…',exact:true}).click();await page.getByRole('button',{name:/Day 2/}).click();const copied=page.waitForResponse(r=>r.url().endsWith('/copy-to-days')&&r.status()===200);await page.getByRole('button',{name:'Copy day',exact:true}).click();await copied;
   const id=Number(tripUrl.split('/').pop());const original=await (await request.get(`api/trips/${id}`)).json();const duplicateResponse=await request.post(`api/trips/${id}/duplicate`,{data:{revision:original.revision,name:`E2E Copy ${suffix}`}});expect(duplicateResponse.status()).toBe(201);const duplicate=await duplicateResponse.json();
   await page.goto('compare');await page.getByRole('button',{name:`E2E Trail ${suffix}`,exact:true}).click();await page.getByRole('button',{name:`E2E Copy ${suffix}`,exact:true}).click();await page.getByRole('combobox',{name:'Normalization',exact:true}).selectOption('average_calendar_day');await page.getByRole('button',{name:'Compare selected trips',exact:true}).click();
-  await expect(page.getByRole('cell',{name:'400.0',exact:true}).first()).toBeVisible();
+  await expect(page.getByRole('cell',{name:'400',exact:true}).first()).toBeVisible();
   expect(duplicate.id).not.toBe(id);
 });
 
@@ -89,7 +89,7 @@ test('import workbook → correct → reconcile → atomic commit',async({page,r
   const summary=await (await request.get(`api/trips/${page.url().split('/').pop()}/summary`)).json();
   expect(summary.by_day.map((day:{totals:Record<string,string>})=>[Number(day.totals.kcal),Number(day.totals.edible_g)]))
     .toEqual([[700,150],[700,150]]);
-  await page.getByRole('combobox',{name:'Show metrics',exact:true}).selectOption('representative_day');await expect(page.getByText('240.0',{exact:true}).first()).toBeVisible();
+  await page.getByRole('combobox',{name:'Show metrics',exact:true}).selectOption('representative_day');await expect(page.getByText('240 kcal',{exact:true}).first()).toBeVisible();
 });
 
 test('template UI creates independent days with distinct representative and average metrics',async({page,request})=>{
@@ -111,27 +111,30 @@ test('library displays and edits nutrition per serving', async ({page, request})
   }});
   expect(response.ok()).toBeTruthy();
   await page.goto('foods');
-  await page.getByLabel('Search foods').fill(name);
-  const row = page.getByRole('row').filter({hasText: name});
+  await page.getByRole('button', {name: 'Table', exact: true}).click();
+  await page.getByLabel('Search foods', {exact: true}).fill(name);
+  const table = page.getByRole('region', {name: 'Table', exact: true});
+  const row = table.getByRole('row').filter({hasText: name});
   const cells = row.getByRole('cell');
-  await expect(cells.nth(4)).toHaveText('5.0');
-  await expect(cells.nth(5)).toHaveText('0');
-  await expect(cells.nth(6)).toHaveText('3.0');
+  await expect(cells.nth(3)).toHaveText('5.0');
+  await expect(cells.nth(4)).toHaveText('0');
+  await expect(cells.nth(5)).toHaveText('3.0');
   await row.getByRole('button', {name, exact: true}).click();
+  await page.getByRole('button', {name: 'Edit food', exact: true}).click();
   await expect(page.getByLabel('Protein (g)', {exact: true})).toHaveValue('5.0');
   await page.getByLabel('Protein (g)', {exact: true}).fill('4.5');
   await page.getByRole('button', {name: 'Save food'}).click();
-  await expect(cells.nth(4)).toHaveText('4.5');
+  await expect(cells.nth(3)).toHaveText('4.5');
 
-  await expect(cells).toHaveCount(7);
-  const deleteFood = cells.first().getByRole('button', {name: 'Delete ' + name, exact: true});
+  await expect(cells).toHaveCount(6);
+  const deleteFood = row.getByRole('button', {name: 'Delete ' + name, exact: true});
   await expect(deleteFood).toHaveCSS('opacity', '0');
-  await cells.first().getByRole('button', {name, exact: true}).hover();
+  await row.getByRole('button', {name, exact: true}).hover();
   await expect(deleteFood).toHaveCSS('opacity', '1');
   page.once('dialog', dialog => dialog.accept());
   await deleteFood.click();
   await expect(row).toHaveCount(0);
-  await expect(page.getByRole('cell', {name: /No foods yet/})).toHaveAttribute('colspan', '7');
+  await expect(table.getByText('No foods match your search and filters.')).toBeVisible();
 });
 
 test('library sorts by the selected column and reverses on a second click', async ({page, request}) => {
@@ -147,11 +150,15 @@ test('library sorts by the selected column and reverses on a second click', asyn
     expect(response.ok()).toBeTruthy();
   }
   await page.goto('foods');
-  await page.getByLabel('Search foods').fill(prefix);
-  const rows = page.getByRole('cell').getByRole('button', {name: new RegExp(`^${prefix}`)});
+  await page.getByRole('button', {name: 'Table', exact: true}).click();
+  await page.getByLabel('Search foods', {exact: true}).fill(prefix);
+  const table = page.getByRole('region', {name: 'Table', exact: true});
+  await page.getByRole('combobox', {name: 'Sort by', exact: true}).selectOption({label: 'Name'});
+  await table.getByRole('button', {name: 'Food', exact: true}).click();
+  const rows = table.getByRole('rowheader').getByRole('button', {name: new RegExp(`^${prefix}`)});
   await expect(rows).toHaveText([names[2], names[1], names[0]]);
 
-  const headerBounds = () => page.getByRole('columnheader').evaluateAll(headers => headers.map(header => {
+  const headerBounds = () => table.getByRole('columnheader').evaluateAll(headers => headers.map(header => {
     const {x, width} = header.getBoundingClientRect();
     return {x, width};
   }));
@@ -165,11 +172,11 @@ test('library sorts by the selected column and reverses on a second click', asyn
     ['Carbs', [2, 1, 0]],
     ['Fats', [2, 0, 1]],
   ] as const;
-  await expect(page.getByRole('columnheader').getByRole('button'))
+  await expect(table.getByRole('columnheader').getByRole('button'))
     .toHaveText(ascendingOrders.map(([label]) => label === 'Food' ? /^Food\s*↓$/ : label));
   for (const [label, order] of ascendingOrders) {
-    const button = page.getByRole('button', {name: label, exact: true});
-    const header = page.getByRole('columnheader').filter({has: button});
+    const header = table.getByRole('columnheader', {name: label, exact: true});
+    const button = header.getByRole('button', {name: label, exact: true});
     await button.click();
     await expect(header).toHaveAttribute('aria-sort', 'ascending');
     await expect(header).toContainText('↑');

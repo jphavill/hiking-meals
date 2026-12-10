@@ -1,0 +1,101 @@
+@if (scoped(); as metrics) {
+  <app-weight-summary [values]="metrics"/>
+
+  <section class="panel">
+    <h2>Nutritional composition</h2>
+    <div class="chart-grid">
+      <div>
+        <h3>Nutrient density per 100 g</h3>
+        <app-nutrition-radar [series]="radar()"/>
+      </div>
+      <div>
+        <h3>Macro energy shares</h3>
+        <app-macro-map [series]="composition()"/>
+        <app-macro-bar [values]="metrics"/>
+      </div>
+    </div>
+    <dl class="trip-readings">
+      @for (axis of nutrients; track axis.key) {
+        <div><dt>{{axis.label}}</dt><dd>{{measure(metrics[axis.key], axis.unit, true)}}</dd></div>
+      }
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Weight analysis</h2>
+    @let weight = weights();
+    @if (weight.packed && weight.packaging !== null && weight.edible !== null) {
+      <div class="composition-track" role="img" [attr.aria-label]="measure(weight.edible, 'g') + ' edible and ' + measure(weight.packaging, 'g') + ' packaging'">
+        <span [style.width.%]="weight.edible / weight.packed * 100" [style.background]="edibleColor"></span>
+        <span [style.width.%]="weight.packaging / weight.packed * 100" [style.background]="packagingColor"></span>
+      </div>
+    }
+    <ul class="chart-key" aria-label="Weight breakdown">
+      <li><span class="chart-swatch" [style.background]="edibleColor"></span>Edible {{measure(weight.edible, 'g', true)}}</li>
+      <li><span class="chart-swatch" [style.background]="packagingColor"></span>Packaging {{measure(weight.packaging, 'g', true)}}</li>
+    </ul>
+    <dl class="trip-readings">
+      <div><dt>Edible kcal/g</dt><dd>{{measure(weight.edibleDensity)}}</dd></div>
+      <div><dt>Packed kcal/g</dt><dd>{{measure(weight.packedDensity)}}</dd></div>
+      <div><dt>Trail water</dt><dd>{{measure(metrics.water_g, 'g', true)}}</dd></div>
+    </dl>
+    <p class="muted">Trail water is recorded preparation water and is separate from packed food and departure weight.</p>
+    @if (packagingRank().length) {
+      <h3>Meal packaging overhead</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Meal</th><th scope="col">Packaging</th><th scope="col">% of packed food</th></tr></thead>
+          <tbody>
+            @for (meal of packagingRank(); track $index) {
+              <tr><th scope="row">{{meal.name}}</th><td>{{measure(meal.packaging, 'g')}}</td><td>{{measure(meal.overhead, '%')}}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<section class="panel">
+  <h2>Remaining carried food weight · full trip</h2>
+  <p class="muted">Counted from departure through the end of each day. Packaging includes unopened packages and retained wrappers under a carry-out assumption.</p>
+  @if (summary().totals.packaging_g == null) {
+    <p class="muted">Packaging coverage is incomplete, so this chart shows edible food remaining.</p>
+  }
+  <app-chart label="Full trip edible food remaining and packaging carried from departure through each day" [option]="foodCountdown()"/>
+  <details>
+    <summary>Daily weight values</summary>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Point in trip</th><th scope="col">Edible remaining</th>
+          <th scope="col">Packaging carried</th><th scope="col">Total carried</th></tr></thead>
+        <tbody>
+          @for (row of countdownRows(); track row.label) {
+            <tr><th scope="row">{{row.label}}</th><td>{{measure(row.edible, 'g', true)}}</td>
+              <td>{{measure(row.packaging, 'g', true)}}</td><td>{{measure(row.packed, 'g', true)}}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+@if (scoped()) {
+  <section class="panel">
+    <h2>Meal breakdown</h2>
+    @if (mealCalories(); as option) {
+      <app-chart label="Calories by meal for the selected scope" [option]="option"/>
+    } @else {
+      <p class="muted">No known meal calories to chart for this scope.</p>
+    }
+  </section>
+}
+
+@if (hasFoodPoints()) {
+  <section class="panel">
+    <h2>Food weight and calorie density · full trip</h2>
+    <p class="muted">Edible grams versus kcal/g. Select a point to see the food name. Foods with unknown calorie density are omitted.</p>
+    <app-chart label="Food weight versus calorie density for the full trip" [option]="scatter()" (selectPoint)="selectScatter($event)"/>
+    @if (selected) { <p>Selected food · <strong>{{selected}}</strong></p> }
+  </section>
+}

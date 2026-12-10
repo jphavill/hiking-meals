@@ -8,3 +8,40 @@ select { appearance: none; font: inherit; color: #203c31; background-color: whit
   background-image: linear-gradient(45deg, transparent 50%, #426653 50%), linear-gradient(135deg, #426653 50%, transparent 50%);
   background-position: right 1em center, right .66em center; background-size: .35em .35em;
   background-repeat: no-repeat; padding: .55em 2.1em .55em .7em; border: 1px solid #b7c8b9; border-radius: .4em; }
+
+
+/* Shared layouts for nutrition and carrying-weight views. */
+.tabs { flex-wrap: wrap; }
+.nutrition-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.nutrition-layout > *, .chart-grid > * { min-width: 0; }
+.nutrition-aside { position: sticky; top: 12px; }
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.chart-grid > .panel { margin: 0; }
+.chart-grid h2, .chart-grid h3 { margin-top: 0; }
+.chart-key { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0; margin: 8px 0; list-style: none; font-size: .83rem; }
+.chart-key li { display: inline-flex; align-items: baseline; gap: 5px; overflow-wrap: anywhere; }
+.chart-swatch { display: inline-block; width: .7em; height: .7em; border-radius: 2px; flex: none; }
+.composition-track { display: flex; height: 10px; overflow: hidden; border-radius: 6px; background: #e7ede6; }
+.composition-track.compact { height: 5px; }
+.composition-track span { flex-shrink: 0; }
+.weight-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+.weight-summary .stat { padding: 13px 15px; min-width: 0; }
+.weight-summary .stat strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.weight-summary .stat p { margin: 4px 0 0; }
+@media (max-width: 840px) {
+  .nutrition-layout { grid-template-columns: minmax(0, 1fr); }
+  .nutrition-aside { position: static; }
+}
+@media (max-width: 650px) {
+  .chart-grid { grid-template-columns: minmax(0, 1fr); }
+}

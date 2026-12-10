@@ -1,224 +1,307 @@
-import { AmountInput } from '../../shared/utils/amount-input';
-import { Component, inject, OnInit } from '@angular/core';
-import { AmountPipe } from '../../shared/utils/amount';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Food, Numeric } from '../../core/models/models';
 import { ApiService, errorMessage } from '../../core/services/api.service';
-import { Food, Page } from '../../core/models/models';
+import { MacroBarComponent } from '../../shared/components/macro-bar.component';
+import { MacroMapComponent } from '../../shared/components/macro-map.component';
+import { NutritionRadarComponent } from '../../shared/components/nutrition-radar.component';
+import { AmountInput } from '../../shared/utils/amount-input';
+import { AmountPipe } from '../../shared/utils/amount';
 import { normalizeFood, nutrientFields } from '../../shared/utils/food-form';
+import {
+  dominantMacro, foodNutrition, macros, macroShares, measure, nutrientAxes, NutritionSeries, ratio, reading,
+} from '../../shared/utils/nutrition-view';
 
-const foodColumns = [
-  {label: 'Food', sort: 'name'},
-  {label: 'kcal', sort: 'kcal_per_serving'},
-  {label: 'Serving', sort: 'serving_g'},
-  {label: 'kcal / g', sort: 'kcal_per_100g'},
-  {label: 'Protein', sort: 'protein_per_serving'},
-  {label: 'Carbs', sort: 'carbs_per_serving'},
-  {label: 'Fats', sort: 'fat_per_serving'},
+const columns = [
+  { key: 'name', label: 'Food' },
+  { key: 'kcalServing', label: 'kcal' },
+  { key: 'serving', label: 'Serving' },
+  { key: 'density', label: 'kcal / g' },
+  { key: 'proteinServing', label: 'Protein' },
+  { key: 'carbsServing', label: 'Carbs' },
+  { key: 'fatServing', label: 'Fats' },
 ] as const;
-type FoodSort = typeof foodColumns[number]['sort'];
+const [, ...numericColumns] = columns;
+const sortOptions = [
+  { key: 'density', label: 'Calorie density' },
+  { key: 'protein', label: 'Protein per 100 g' },
+  { key: 'sodium', label: 'Sodium per 100 g' },
+  { key: 'name', label: 'Name' },
+  { key: 'serving', label: 'Serving weight' },
+  { key: 'kcalServing', label: 'Calories per serving' },
+  { key: 'proteinServing', label: 'Protein per serving' },
+  { key: 'carbsServing', label: 'Carbs per serving' },
+  { key: 'fatServing', label: 'Fat per serving' },
+] as const;
+type SortKey = typeof sortOptions[number]['key'];
+type View = 'Periodic table' | 'Macro map' | 'Table';
 
-@Component({standalone: true, imports: [AmountInput, FormsModule, ReactiveFormsModule, AmountPipe],
-  styles: [`
-    .food-fields {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-    .food-fields label {
-      width: 120px;
-      max-width: 100%;
-    }
-    .food-fields .food-name {
-      width: 200px;
-    }
-    .foods-table {
-      min-width: 49rem;
-      table-layout: fixed;
-    }
-    .foods-table td.protein { background-color: rgb(239 198 200 / 45%); }
-    .foods-table td.carbs { background-color: rgb(197 222 200 / 45%); }
-    .foods-table td.fats { background-color: rgb(237 223 166 / 45%); }
-    .foods-table td {
-      overflow-wrap: anywhere;
-    }
-    .sortable-heading {
-      padding: 0;
-    }
-    .sortable-heading:not(:first-child) {
-      width: 6rem;
-    }
-    .sortable-heading button {
-      width: 100%;
-      padding: 12px;
-      background: transparent;
-      color: inherit;
-      font-weight: inherit;
-      text-align: inherit;
-      text-transform: inherit;
-      white-space: nowrap;
-    }
-    .sortable-heading button:hover {
-      background: #e3eade;
-    }
-    .sort-arrow {
-      display: inline-block;
-      width: 1em;
-      margin-inline-start: 4px;
-      text-align: center;
-    }
-    .food-name-actions {
-      display: inline-flex;
-      align-items: center;
-      max-width: 100%;
-      padding-inline-end: 8px;
-      border-radius: 6px;
-      background: #e3eade;
-      color: #294b39;
-    }
-    .food-name-button, .food-name-button:hover {
-      min-width: 0;
-      background: transparent;
-      color: inherit;
-      text-align: start;
-    }
-    .delete-food {
-      display: inline-grid;
-      flex: none;
-      place-items: center;
-      width: 24px;
-      height: 24px;
-      padding: 0;
-      border-radius: 50%;
-      background: #d1decc;
-      color: inherit;
-    }
-    .delete-food:hover {
-      background: #bccfb5;
-    }
-    .delete-food::before, .delete-food::after {
-      content: '';
-      grid-area: 1 / 1;
-      width: 10px;
-      height: 2px;
-      border-radius: 1px;
-      background: currentColor;
-    }
-    .delete-food::before {
-      transform: rotate(45deg);
-    }
-    .delete-food::after {
-      transform: rotate(-45deg);
-    }
-    @media (hover: hover) {
-      .food-name-actions {
-        padding-inline-end: 0;
-        transition: padding-inline-end 180ms ease, background-color 180ms ease;
-      }
-      .food-name-actions:is(:hover, :focus-within) {
-        padding-inline-end: 8px;
-        background: #d5dfd0;
-      }
-      .delete-food {
-        width: 0;
-        opacity: 0;
-        pointer-events: none;
-        transition: width 180ms ease, opacity 65ms ease;
-      }
-      .food-name-actions:is(:hover, :focus-within) .delete-food {
-        width: 24px;
-        opacity: 1;
-        pointer-events: auto;
-        transition-delay: 0ms, 115ms;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .food-name-actions, .delete-food {
-        transition: none;
-      }
-    }
-  `],
-  template: `<div class="toolbar"><div><h1>Food library</h1><p>Your trail staples, with nutrition you trust.</p></div><button (click)="edit()">+ Add food</button></div>
-    @if(error){<p class="error" role="alert">{{error}}</p>}
-    <div class="row"><input aria-label="Search foods" placeholder="Search foods…" [(ngModel)]="query" (input)="offset=0; load()"></div>
-    @if(editing){<form [formGroup]="form" (ngSubmit)="save()"><h2>{{editingId ? 'Edit' : 'New'}} food</h2><p>Enter calories and nutrients for one serving.</p><div class="food-fields">
-      <label class="food-name">Name<input formControlName="name" required></label>
-      <label>Serving weight (g)<input type="number" formControlName="serving_g" min="0.00000001" step="any"></label>
-      @for(field of fields; track field; let i=$index){<label>{{labels[i]}}<input type="number" [formControlName]="field" min="0" step="any" placeholder="Unknown"></label>}
-      </div><label>Notes<textarea formControlName="notes"></textarea></label><p class="muted">Blank means unknown. Labeled calories are preserved; macros only supply calories if no label value exists.</p>
-      <div class="row"><button [disabled]="form.invalid || busy">Save food</button><button type="button" class="secondary" (click)="editing=false">Cancel</button></div></form>}
-    <div class="table-wrap panel"><table class="foods-table"><thead><tr>
-      @for(column of columns; track column.sort) {
-        <th scope="col" class="sortable-heading" [attr.aria-sort]="sort === column.sort ? (descending ? 'descending' : 'ascending') : null">
-          <button type="button" (click)="sortBy(column.sort)">{{column.label}}<span class="sort-arrow" aria-hidden="true">{{sort === column.sort ? (descending ? '↓' : '↑') : ''}}</span></button>
-        </th>
-      }
-      </tr></thead><tbody>
-      @for(food of foods; track food.id){<tr>
-      <td><div class="food-name-actions">
-        <button type="button" class="food-name-button" (click)="edit(food)">{{food.name}}</button>
-        <button type="button" class="delete-food" [attr.aria-label]="'Delete ' + food.name" title="Delete food"
-          (click)="deleteFood(food)"></button>
-      </div></td>
-      <td>{{display(food, 'kcal_per_100g') | amount}}</td>
-      <td>{{food.serving_g | amount:'—'}} g</td>
-      <td>{{food.kcal_per_100g === null ? '—' : (density(food) | amount)}}</td>
-      <td class="protein">{{display(food, 'protein_per_100g') | amount}}</td>
-      <td class="carbs">{{display(food, 'carbs_per_100g') | amount}}</td>
-      <td class="fats">{{display(food, 'fat_per_100g') | amount}}</td>
-      </tr>}
-      @empty{<tr><td [attr.colspan]="columns.length">No foods yet. Add one or import a workbook.</td></tr>}</tbody></table>
-      <div class="toolbar"><button class="secondary" [disabled]="offset===0" (click)="page(-1)">Previous</button><span>{{offset + 1}}–{{offset + foods.length}} of {{total}}</span><button class="secondary" [disabled]="offset+foods.length>=total" (click)="page(1)">Next</button></div></div>`})
+const blended = { label: 'Balanced', color: '#547063' };
+const unclassified = { label: 'Unclassified', color: '#657082' };
+const densityKey = [
+  { label: '5+ kcal/g', color: '#266549' },
+  { label: '3 to <5 kcal/g', color: '#326d88' },
+  { label: '<3 kcal/g', color: '#925725' },
+  { label: 'Unknown density', color: unclassified.color },
+];
+
+interface Entry extends NutritionSeries {
+  id: number;
+  food: Food;
+  symbol: string;
+  family: string;
+  macroColor: string;
+  density: number | null;
+}
+
+function perServing(value: Numeric | undefined, serving: Numeric) {
+  const nutrient = reading(value);
+  const grams = reading(serving);
+  return nutrient === null || grams === null ? null : nutrient * grams / 100;
+}
+
+function foodEntries(foods: Food[]): Entry[] {
+  const used = new Set<string>();
+  return [...foods].sort((a, b) => a.id - b.id).map(food => {
+    const [first = 'F', second] = food.name.match(/[\p{L}\p{N}]+/gu) ?? [];
+    const letters = second ? [...first][0] + [...second][0] : [...first].slice(0, 2).join('');
+    const base = letters.toLocaleUpperCase();
+    const symbol = used.has(base) ? base + '·' + food.id.toString(36).toUpperCase() : base;
+    used.add(symbol);
+    const values = foodNutrition(food);
+    const dominant = dominantMacro(values);
+    const key = dominant ?? (macroShares(values) ? blended : unclassified);
+    return {
+      id: food.id, food, name: food.name, symbol, values,
+      family: dominant ? dominant.label + ' dominant' : key.label,
+      macroColor: key.color, density: ratio(values.kcal, 100),
+    };
+  });
+}
+
+@Component({
+  standalone: true,
+  imports: [AmountInput, AmountPipe, FormsModule, ReactiveFormsModule, MacroBarComponent, MacroMapComponent, NutritionRadarComponent],
+  templateUrl: './foods.component.html',
+  styleUrl: './foods.component.css',
+})
 export class FoodsComponent implements OnInit {
-  api = inject(ApiService); fb = inject(FormBuilder); foods: Food[] = []; total=0; offset=0;
-  query=''; sort: FoodSort='name'; descending=true; error=''; editing=false; editingId: number | null=null; busy=false;
-  columns = foodColumns;
-  fields = nutrientFields; labels=['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Sodium (mg)'];
-  form = this.fb.group({name: ['', Validators.required], serving_g: [null as number | null, Validators.required], kcal_per_100g: [null as number | null], protein_per_100g: [null as number | null], carbs_per_100g: [null as number | null], fat_per_100g: [null as number | null], sodium_mg_per_100g: [null as number | null], notes: ['']});
-  private request=0;
-  ngOnInit(){void this.load();}
-  async load(){const token=++this.request; try{const p=await this.api.get<Page<Food>>(`/foods?q=${encodeURIComponent(this.query)}&sort=${this.sort}&descending=${this.descending}&offset=${this.offset}`);if(token===this.request){this.foods=p.items;this.total=p.total;}}catch(e){if(token===this.request){this.error=errorMessage(e);}}}
-  sortBy(column: FoodSort) {
-    this.descending = this.sort === column && !this.descending;
-    this.sort = column;
-    this.offset = 0;
-    void this.load();
+  private readonly api = inject(ApiService);
+  private readonly fb = inject(FormBuilder);
+
+  readonly foods = signal<Food[]>([]);
+  readonly query = signal('');
+  readonly family = signal('');
+  readonly sort = signal<{ key: SortKey; descending: boolean }>({ key: 'density', descending: true });
+  readonly pageIndex = signal(0);
+  readonly selectedId = signal<number | null>(null);
+  readonly otherId = signal<number | null>(null);
+  readonly colorMode = signal<'macro' | 'density'>('macro');
+  readonly columns = columns;
+  readonly numericColumns = numericColumns;
+  readonly views: View[] = ['Periodic table', 'Macro map', 'Table'];
+  readonly fields = nutrientFields;
+  readonly labels = ['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Sodium (mg)'];
+  readonly axes = nutrientAxes;
+  readonly sortOptions = sortOptions;
+  readonly macroKey = [...macros.map(macro => ({ label: macro.label + ' dominant', color: macro.color })), blended, unclassified];
+  readonly families = this.macroKey.map(key => key.label);
+  readonly densityKey = densityKey;
+  readonly measure = measure;
+  readonly perServing = perServing;
+  readonly pageSize = 48;
+
+  readonly entries = computed(() => foodEntries(this.foods()));
+  readonly filtered = computed(() => {
+    const query = this.query().trim().toLocaleLowerCase();
+    const family = this.family();
+    const { key, descending } = this.sort();
+    return this.entries()
+      .filter(entry => (!family || entry.family === family) && entry.name.toLocaleLowerCase().includes(query))
+      .sort((a, b) => this.compare(a, b, key, descending));
+  });
+  readonly pageEntries = computed(() => this.filtered().slice(
+    this.pageIndex() * this.pageSize, (this.pageIndex() + 1) * this.pageSize,
+  ));
+  readonly groups = computed(() => {
+    const groups = new Map<string, Entry[]>();
+    for (const entry of this.pageEntries()) {
+      const members = groups.get(entry.family);
+      if (members) members.push(entry);
+      else groups.set(entry.family, [entry]);
+    }
+    return [...groups].map(([name, entries]) => ({ name, entries }));
+  });
+  readonly mapSeries = computed(() => this.filtered().map(entry => ({ ...entry, color: this.color(entry) })));
+  readonly densityLeader = computed(() => this.leader('density'));
+  readonly proteinLeader = computed(() => this.leader('protein'));
+  readonly selected = computed(() => this.entries().find(entry => entry.id === this.selectedId())
+    ?? this.filtered()[0] ?? null);
+  readonly compareChoices = computed(() => this.entries()
+    .filter(entry => entry.id !== this.selected()?.id).sort((a, b) => a.name.localeCompare(b.name)));
+  readonly other = computed(() => this.compareChoices().find(entry => entry.id === this.otherId()) ?? null);
+  readonly radarSeries = computed(() => [this.selected(), this.other()].filter(entry => entry !== null));
+
+  readonly form = this.fb.group({
+    name: ['', Validators.required],
+    serving_g: [null as number | null, Validators.required],
+    kcal_per_100g: [null as number | null],
+    protein_per_100g: [null as number | null],
+    carbs_per_100g: [null as number | null],
+    fat_per_100g: [null as number | null],
+    sodium_mg_per_100g: [null as number | null],
+    notes: [''],
+  });
+
+  @ViewChild('detailHeading') detailHeading?: ElementRef<HTMLHeadingElement>;
+  @ViewChild('foodName') foodName?: ElementRef<HTMLInputElement>;
+  view: View = 'Periodic table';
+  densityBubbles = true;
+  loading = true;
+  error = '';
+  editing = false;
+  editingId: number | null = null;
+  busy = false;
+  private original?: Food;
+
+  ngOnInit() { void this.load(); }
+
+  private async load() {
+    try {
+      this.foods.set(await this.api.listFoods());
+      const lastPage = Math.max(0, Math.ceil(this.filtered().length / this.pageSize) - 1);
+      this.pageIndex.update(index => Math.min(index, lastPage));
+    } catch (error) {
+      this.error = errorMessage(error);
+    } finally {
+      this.loading = false;
+    }
   }
-  page(direction:number){this.offset=Math.max(0,this.offset+direction*50);void this.load();}
-  density(food:Food){return Number(food.kcal_per_100g)/100;}
-  original?: Food;
-  display(food: Food, field: typeof nutrientFields[number]) {
-    if (food[field] == null || food.serving_g == null) return null;
-    return Number(food[field]) * Number(food.serving_g) / 100;
+
+  select(id: number) {
+    this.selectedId.set(id);
+    if (this.otherId() === id) this.otherId.set(null);
+    const breakpoint = this.view === 'Table' ? '(max-width: 1020px)' : '(max-width: 840px)';
+    if (matchMedia(breakpoint).matches) {
+      requestAnimationFrame(() => this.detailHeading?.nativeElement.focus());
+    }
   }
+
+  search(query: string) {
+    this.query.set(query);
+    this.pageIndex.set(0);
+  }
+
+  chooseSort(key: SortKey) {
+    this.sort.set({ key, descending: key !== 'name' });
+    this.pageIndex.set(0);
+  }
+
+  sortBy(key: SortKey) {
+    const previous = this.sort();
+    this.sort.set({ key, descending: previous.key === key ? !previous.descending : false });
+    this.pageIndex.set(0);
+  }
+
+  turnPage(direction: number) { this.pageIndex.update(index => index + direction); }
+
+  sortValue(entry: Entry, key: Exclude<SortKey, 'name'>) {
+    const portion = entry.food.serving_g;
+    switch (key) {
+      case 'density': return entry.density;
+      case 'protein': return reading(entry.values.protein_g);
+      case 'sodium': return reading(entry.values.sodium_mg);
+      case 'serving': return reading(portion);
+      case 'kcalServing': return perServing(entry.values.kcal, portion);
+      case 'proteinServing': return perServing(entry.values.protein_g, portion);
+      case 'carbsServing': return perServing(entry.values.carbs_g, portion);
+      case 'fatServing': return perServing(entry.values.fat_g, portion);
+    }
+  }
+
+  private compare(a: Entry, b: Entry, key: SortKey, descending: boolean) {
+    const alphabetically = a.name.localeCompare(b.name) || a.id - b.id;
+    if (key === 'name') return descending ? -alphabetically : alphabetically;
+    const left = this.sortValue(a, key);
+    const right = this.sortValue(b, key);
+    if (left === null || right === null) return Number(left === null) - Number(right === null) || alphabetically;
+    return (descending ? right - left : left - right) || alphabetically;
+  }
+
+  private leader(key: 'density' | 'protein'): Entry | undefined {
+    return this.entries().filter(entry => this.sortValue(entry, key) !== null)
+      .sort((a, b) => this.compare(a, b, key, true))[0];
+  }
+
+  tileMetric(entry: Entry) {
+    switch (this.sort().key) {
+      case 'protein': return measure(entry.values.protein_g, 'g protein');
+      case 'sodium': return measure(entry.values.sodium_mg, 'mg sodium');
+      default: return measure(entry.density, 'kcal/g');
+    }
+  }
+
+  color(entry: Entry) {
+    if (this.colorMode() === 'macro') return entry.macroColor;
+    const density = entry.density;
+    const index = density === null ? 3 : density >= 5 ? 0 : density >= 3 ? 1 : 2;
+    return densityKey[index].color;
+  }
+
   edit(food?: Food) {
     this.editing = true;
     this.original = food;
     this.editingId = food?.id ?? null;
     this.form.reset();
+    requestAnimationFrame(() => this.foodName?.nativeElement.focus());
     if (!food) return;
     // Older foods without a serving have a known 100 g reference portion.
     const grams = Number(food.serving_g ?? 100);
-    this.form.patchValue({name: food.name, notes: food.notes, serving_g: grams});
+    this.form.patchValue({ name: food.name, notes: food.notes, serving_g: grams });
     for (const field of this.fields) {
       const value = food[field];
       this.form.controls[field].setValue(value == null ? null : Number((Number(value) * grams / 100).toFixed(8)));
     }
   }
-  async save(){try{this.busy=true;this.error='';const body=normalizeFood(this.form.getRawValue(),true);if (this.original) {
-    for (const field of this.fields) {
-      if (this.form.controls[field].pristine && Number(this.original.serving_g ?? 100) === body.serving_g) delete body[field];
+
+  async save() {
+    this.busy = true;
+    this.error = '';
+    try {
+      const body = normalizeFood(this.form.getRawValue(), true);
+      if (this.original) {
+        for (const field of this.fields) {
+          if (this.form.controls[field].pristine && Number(this.original.serving_g ?? 100) === body.serving_g) delete body[field];
+        }
+      }
+      const food = this.editingId
+        ? await this.api.patch<Food>('/foods/' + this.editingId, body)
+        : await this.api.post<Food>('/foods', body);
+      this.selectedId.set(food.id);
+      if (this.otherId() === food.id) this.otherId.set(null);
+      this.editing = false;
+      await this.load();
+    } catch (error) {
+      this.error = errorMessage(error);
+    } finally {
+      this.busy = false;
     }
   }
-  if(this.editingId)await this.api.patch(`/foods/${this.editingId}`,body);else await this.api.post('/foods',body);this.editing=false;await this.load();}catch(e){this.error=errorMessage(e);}finally{this.busy=false;}}
+
   async deleteFood(food: Food) {
-    if (!confirm(`Delete ${food.name}? Saved trip nutrition will be preserved.`)) return;
+    if (!confirm('Archive ' + food.name + '? Saved trip nutrition will be preserved.')) return;
+    this.busy = true;
+    this.error = '';
     try {
-      await this.api.delete(`/foods/${food.id}`);
+      await this.api.delete('/foods/' + food.id);
+      if (this.selectedId() === food.id) this.selectedId.set(null);
+      if (this.otherId() === food.id) this.otherId.set(null);
+      if (this.editingId === food.id) this.editing = false;
       await this.load();
-    } catch (e) {
-      this.error = errorMessage(e);
+    } catch (error) {
+      this.error = errorMessage(error);
+    } finally {
+      this.busy = false;
     }
   }
 }

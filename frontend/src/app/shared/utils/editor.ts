@@ -1,4 +1,5 @@
 import { Meal } from '../../core/models/models';
+import { reading, sumNutrition } from './nutrition-view';
 export function moveItem(meals:Meal[],fromMeal:number,fromIndex:number,toMeal:number,toIndex:number){
   const [item]=meals[fromMeal].items.splice(fromIndex,1);meals[toMeal].items.splice(toIndex,0,item);
 }
@@ -8,10 +9,22 @@ export function pasteQuantities(meals:Meal[],mealIndex:number,itemIndex:number,t
   values.forEach((cols,r)=>{const item=meals[mealIndex]?.items[itemIndex+r];if(!item)throw new Error('Paste exceeds the items in this meal.');if(cols.length>3)throw new Error('Paste at most three columns.');});
   values.forEach((cols,r)=>cols.forEach((value,c)=>{meals[mealIndex].items[itemIndex+r][(['quantity_g','packaging_g','water_g'] as const)[c]]=value;}));
 }
-export function draftTotals(meals:Meal[]){
-  const result:Record<string,number|null>={kcal:0,protein_g:0,carbs_g:0,fat_g:0,edible_g:0};
-  for(const m of meals)for(const i of m.items){result['edible_g']!+=Number(i.quantity_g);for(const n of ['kcal','protein_g','carbs_g','fat_g']){
-    const value=i.nutrition_snapshot.per100[n];if(value===null||value===undefined)result[n]=null;
-    else if(result[n]!==null)result[n]!+=Number(value)*Number(i.quantity_g)/100;
-  }}return result;
+export function draftTotals(meals: Meal[]) {
+  const items = meals.flatMap(meal => meal.items);
+  const nutrition = sumNutrition(items.map(item => ({ values: item.nutrition_snapshot.per100, grams: item.quantity_g })));
+  const edible = items.reduce((sum, item) => sum + Number(item.quantity_g), 0);
+  let packaging = 0;
+  let missingPackaging = 0;
+  for (const item of items) {
+    const grams = reading(item.packaging_g);
+    if (grams === null) missingPackaging++;
+    else packaging += grams;
+  }
+  return {
+    ...nutrition,
+    edible_g: edible,
+    packaging_g: missingPackaging ? null : packaging,
+    knownPackaging: packaging,
+    missingPackaging,
+  };
 }

@@ -7,16 +7,23 @@ import { Food, Meal, MealItem, Recipe } from '../../core/models/models';
 import { keyed } from '../utils/draft-store';
 import { draftTotals, moveItem, pasteQuantities } from '../utils/editor';
 import { grams } from '../utils/quantity';
+import { foodComposition, measure } from '../utils/nutrition-view';
+import { DayTargets, LiveNutritionComponent } from './live-nutrition.component';
 
-@Component({selector:'app-meal-editor',standalone:true,imports: [AmountInput, FormsModule,AmountPipe,DragDropModule],
+@Component({selector:'app-meal-editor',standalone:true,imports: [AmountInput, FormsModule,AmountPipe,DragDropModule,LiveNutritionComponent],
   styles:[`.meal>summary{cursor:pointer;font-size:1.1rem}.cdk-drop-list{min-height:48px}.cdk-drag-preview{background:white;padding:10px;box-shadow:0 3px 12px #0003}.cdk-drag-placeholder{opacity:.25}`],
   template:`<div class="toolbar no-print"><div class="tabs"><button type="button" [class.active]="mode==='visual'" (click)="mode='visual'">Visual builder</button><button type="button" [class.active]="mode==='table'" (click)="mode='table'">Spreadsheet</button></div>
     <input aria-label="Filter planned foods" [(ngModel)]="filter" placeholder="Filter planned foods…"></div>
-    <p class="muted">Draft: {{totals()['kcal'] === null ? 'Unknown' : (totals()['kcal'] | amount)}} kcal · {{totals()['edible_g'] | amount}} g edible food. Display estimates; server Decimal totals are authoritative.</p>
     @if(error){<p class="error" role="alert">{{error}}</p>}
-    <div cdkDropListGroup>@for(meal of meals; track $index; let mi=$index){
+    <div class="nutrition-layout">
+    <div><div cdkDropListGroup>@for(meal of meals; track $index; let mi=$index){
+      @let total = mealTotal(meal);
       <details class="meal" open><summary><strong>{{meal.name}}</strong> · {{meal.items.length}} items</summary><div class="toolbar no-print"><div class="row"><label>Meal name<input [ngModel]="meal.name" (ngModelChange)="renameMeal(mi,$event)"></label><label>Meal type<select [ngModel]="meal.meal_type" (ngModelChange)="setMealType(mi,$event)">@for(t of mealTypes;track t){<option [value]="t">{{t}}</option>}</select></label></div><div class="row"><button class="secondary" type="button" (click)="sort(mi)">Sort A–Z</button><button class="secondary" type="button" (click)="duplicateMeal(mi)">Duplicate meal</button><button class="secondary" type="button" (click)="removeMeal(mi)">Remove meal</button></div></div>
-      <p class="muted">{{mealTotal(meal)['kcal'] === null ? 'Unknown' : (mealTotal(meal)['kcal'] | amount)}} kcal · {{mealTotal(meal)['edible_g'] | amount}} g edible</p>
+      <p class="muted">{{measure(total.kcal, 'kcal')}} · {{measure(total.edible_g, 'g')}} edible ·
+        @if (total.missingPackaging) {
+          {{measure(total.knownPackaging, 'g')}} recorded packaging · {{total.missingPackaging}} unknown
+        } @else { {{measure(total.packaging_g, 'g')}} packaging }
+      </p>
       @if(mode==='visual'){
         <div cdkDropList [cdkDropListData]="mi" (cdkDropListDropped)="drop($event)">
         @for(item of meal.items; track item.localKey || item.id || $index; let ii=$index){@if(matches(item)){
@@ -36,13 +43,17 @@ import { grams } from '../utils/quantity';
         <optgroup label="Recipes">@for(recipe of recipeChoices(mi); track recipe.id){<option [value]="'r'+recipe.id">{{recipe.name}}</option>}</optgroup></select>
         <button type="button" (click)="add(mi)" [disabled]="!selections[mi]">Add item</button></div></details>
     }</div><button type="button" class="secondary no-print" (click)="addMeal()">+ Add meal group</button>
-    @if(mode==='table'){<p class="muted">Paste tab-separated grams / packaging / trail-water values starting in the grams column. Arrow keys navigate cells. Tab moves normally.</p>}`})
+    @if(mode==='table'){<p class="muted">Paste tab-separated grams / packaging / trail-water values starting in the grams column. Arrow keys navigate cells. Tab moves normally.</p>}</div>
+    <aside class="nutrition-aside"><app-live-nutrition [totals]="totals()" [targets]="targets"/></aside>
+    </div>`})
 export class MealEditorComponent {
   @Input() meals:Meal[]=[];@Input() foods:Food[]=[];@Input() recipes:Recipe[]=[];
+  @Input() targets:DayTargets={};
   @Output() mutate=new EventEmitter<(meals:Meal[])=>void>();
   mode='visual';filter='';error='';searches:Record<number,string>={};selections:Record<number,string>={};units:Record<string,'g'|'serving'>={};
   weightFields=['quantity_g','packaging_g','water_g'] as const;
   mealTypes=['breakfast','lunch','dinner','snacks','other'];
+  readonly measure = measure;
   renameMeal(index:number,name:string){if(!name.trim()){this.error='A meal name is required.';return;}this.mutate.emit(ms=>ms[index].name=name);}
   setMealType(index:number,type:string){this.mutate.emit(ms=>ms[index].meal_type=type);}
   key(i:MealItem){return i.localKey||String(i.id);}
@@ -56,7 +67,7 @@ export class MealEditorComponent {
   quantity(mi:number,ii:number,value:number){try{const i=this.meals[mi].items[ii];const q=grams(value,this.unit(i),i.nutrition_snapshot.serving_g===null?null:Number(i.nutrition_snapshot.serving_g));this.mutate.emit(ms=>ms[mi].items[ii].quantity_g=q);}catch(e){this.error=(e as Error).message;}}
   setWeight(mi:number,ii:number,field:typeof this.weightFields[number],value:number){if(value===null||!Number.isFinite(value)||value<0){this.error='Enter a nonnegative weight.';return;}this.mutate.emit(ms=>ms[mi].items[ii][field]=value);}
   add(mi:number){const selected=this.selections[mi];const recipe=selected[0]==='r'?this.recipes.find(r=>r.id===Number(selected.slice(1))):null;const food=selected[0]==='f'?this.foods.find(f=>f.id===Number(selected.slice(1))):null;if(!food&&!recipe)return;
-    const snapshot=food?{name:food.name,serving_g:food.serving_g,per100:{kcal:food.kcal_per_100g,protein_g:food.protein_per_100g,carbs_g:food.carbs_per_100g,fat_g:food.fat_per_100g,sodium_mg:food.sodium_mg_per_100g}}:{name:recipe!.name,serving_g:recipe!.default_portion_g,per100:recipe!.per_100g};
+    const snapshot=food?{name:food.name,serving_g:food.serving_g,per100:foodComposition(food)}:{name:recipe!.name,serving_g:recipe!.default_portion_g,per100:recipe!.per_100g};
     const i:MealItem={food_id:food?.id??null,recipe_id:recipe?.id??null,quantity_g:snapshot.serving_g||100,packaging_g:0,water_g:0,name:snapshot.name,nutrition_snapshot:snapshot};
     this.mutate.emit(ms=>ms[mi].items.push(keyed([{meal_type:'',name:'',items:[i]}])[0].items[0]));}
   remove(mi:number,ii:number){this.mutate.emit(ms=>ms[mi].items.splice(ii,1));}

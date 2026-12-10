@@ -1,0 +1,203 @@
+<div class="toolbar explorer-heading">
+  <h1>Food explorer</h1>
+  <button type="button" (click)="edit()">+ Add food</button>
+</div>
+
+@if (error) { <p class="error" role="alert">{{error}}</p> }
+
+@if (editing) {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2>{{editingId ? 'Edit' : 'New'}} food</h2>
+    <p>Enter calories and nutrients for one serving.</p>
+    <div class="food-fields">
+      <label class="food-name">Name<input #foodName formControlName="name" required></label>
+      <label>Serving weight (g)<input type="number" formControlName="serving_g" min="0.00000001" step="any"></label>
+      @for (field of fields; track field; let i = $index) {
+        <label>{{labels[i]}}<input type="number" [formControlName]="field" min="0" step="any" placeholder="Unknown"></label>
+      }
+    </div>
+    <label>Notes<textarea formControlName="notes"></textarea></label>
+    <p class="muted">Blank nutrients are unknown. Labeled calories are preserved; complete macros supply calories if the label has none.</p>
+    <div class="row">
+      <button type="submit" [disabled]="form.invalid || busy">Save food</button>
+      <button type="button" class="secondary" (click)="editing = false">Cancel</button>
+    </div>
+  </form>
+}
+
+@if (!loading) {
+  <div class="stats collection-stats">
+    <div class="stat"><span>Collection</span><strong>{{foods().length}}</strong><small>Active foods</small></div>
+    <div class="stat"><span>Highest calorie density</span><strong>{{measure(densityLeader()?.density, 'kcal/g')}}</strong>
+      @if (densityLeader(); as leader) { <button type="button" class="text-button" (click)="select(leader.id)">{{leader.name}}</button> }
+    </div>
+    <div class="stat"><span>Protein leader</span>
+      @if (proteinLeader(); as leader) {
+        <strong>{{measure(leader.food.protein_per_100g, 'g / 100 g')}}</strong>
+        <button type="button" class="text-button" (click)="select(leader.id)">{{leader.name}}</button>
+      } @else { <strong>Unknown</strong> }
+    </div>
+  </div>
+}
+
+<section class="panel explorer-controls" aria-label="Food explorer controls">
+  <div class="tabs" role="group" aria-label="Explorer view">
+    @for (tab of views; track tab) {
+      <button type="button" [class.active]="view === tab" [attr.aria-pressed]="view === tab"
+        (click)="view = tab; pageIndex.set(0)">{{tab}}</button>
+    }
+  </div>
+  <div class="explorer-filters">
+    <label>Search foods<input type="search" placeholder="Search by name" [ngModel]="query()" (ngModelChange)="search($event)"></label>
+    <label>Sort by
+      <select [ngModel]="sort().key" (ngModelChange)="chooseSort($event)">
+        @for (option of sortOptions; track option.key) { <option [ngValue]="option.key">{{option.label}}</option> }
+      </select>
+    </label>
+    <label>Nutrition family
+      <select [ngModel]="family()" (ngModelChange)="family.set($event); pageIndex.set(0)">
+        <option value="">All foods</option>
+        @for (option of families; track option) { <option [value]="option">{{option}}</option> }
+      </select>
+    </label>
+    @if (view !== 'Table') {
+      <label>Colour by
+        <select [ngModel]="colorMode()" (ngModelChange)="colorMode.set($event)"><option value="macro">Dominant macro</option><option value="density">Calorie density</option></select>
+      </label>
+    }
+  </div>
+</section>
+
+@if (loading) {
+  <p role="status">Loading foods…</p>
+} @else {
+  @let detail = selected();
+  <div class="nutrition-layout explorer-layout" [class.table-layout]="view === 'Table'">
+    <section class="panel explorer-results" [attr.aria-label]="view">
+      @if (!filtered().length) {
+        <div class="empty">{{foods().length ? 'No foods match your search and filters.' : 'No foods yet. Add one or import a workbook.'}}</div>
+      } @else {
+        <div class="results-header">
+          <span class="muted">{{filtered().length}} {{filtered().length === 1 ? 'food' : 'foods'}}</span>
+          @if (view === 'Macro map') {
+            <label class="map-size"><input type="checkbox" [(ngModel)]="densityBubbles"> Size by kcal/g</label>
+          }
+        </div>
+        @if (view !== 'Table') {
+          <ul class="chart-key explorer-key" aria-label="Colour legend">
+            @for (key of colorMode() === 'macro' ? macroKey : densityKey; track key.label) {
+              <li><span class="chart-swatch" [style.background]="key.color"></span>{{key.label}}</li>
+            }
+          </ul>
+        }
+        @switch (view) {
+          @case ('Periodic table') {
+            @for (group of groups(); track group.name) {
+              <div class="food-group">
+                <h2>{{group.name}}</h2>
+                <div class="food-tiles">
+                  @for (entry of group.entries; track entry.id) {
+                    <button type="button" class="food-tile" [class.selected]="entry.id === detail?.id"
+                      [attr.aria-pressed]="entry.id === detail?.id" [style.--tile-color]="color(entry)"
+                      (click)="select(entry.id)">
+                      <span class="tile-top"><strong>{{entry.symbol}}</strong><small>{{tileMetric(entry)}}</small></span>
+                      <span class="tile-name">{{entry.name}}</span>
+                      <app-macro-bar [values]="entry.values" [compact]="true"/>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          }
+          @case ('Macro map') {
+            <app-macro-map [series]="mapSeries()" [selected]="detail?.id ?? null" [interactive]="true"
+              [sizeByDensity]="densityBubbles" (selectedPoint)="select(+$event)"/>
+            @if (densityBubbles) {
+              <p class="muted">Bubble area represents kcal/g. Open dots mark zero or unknown calorie density.</p>
+            }
+          }
+          @case ('Table') {
+            <div class="table-wrap">
+              <table class="foods-table">
+                <thead><tr>
+                  @for (column of columns; track column.key) {
+                    <th scope="col" [attr.aria-sort]="sort().key === column.key ? (sort().descending ? 'descending' : 'ascending') : null">
+                      <button type="button" (click)="sortBy(column.key)">{{column.label}}
+                        <span aria-hidden="true">{{sort().key === column.key ? (sort().descending ? '↓' : '↑') : ''}}</span>
+                      </button>
+                    </th>
+                  }
+                </tr></thead>
+                <tbody>
+                  @for (entry of pageEntries(); track entry.id) {
+                    <tr [class.selected]="entry.id === detail?.id">
+                      <th scope="row"><span class="food-name-actions">
+                        <button type="button" class="food-name-button" [attr.aria-pressed]="entry.id === detail?.id"
+                          (click)="select(entry.id)">{{entry.name}}</button>
+                        <button type="button" class="delete-food" [attr.aria-label]="'Delete ' + entry.name" title="Archive food"
+                          [disabled]="busy" (click)="deleteFood(entry.food)"></button>
+                      </span></th>
+                      @for (column of numericColumns; track column.key) {
+                        <td [class]="column.key">{{sortValue(entry, column.key) | amount:'—'}}
+                          @if (column.key === 'serving' && entry.food.serving_g !== null) { g }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+        @if (view !== 'Macro map' && filtered().length > pageSize) {
+          <div class="table-pagination row">
+            <button type="button" class="secondary" [disabled]="pageIndex() === 0" (click)="turnPage(-1)">Previous</button>
+            <span>{{pageIndex() * pageSize + 1}}–{{pageIndex() * pageSize + pageEntries().length}} of {{filtered().length}}</span>
+            <button type="button" class="secondary" [disabled]="(pageIndex() + 1) * pageSize >= filtered().length"
+              (click)="turnPage(1)">Next</button>
+          </div>
+        }
+      }
+    </section>
+
+    @if (detail) {
+      <aside class="panel nutrition-aside selected-food" aria-label="Selected food">
+        <span class="detail-kicker">Selected food</span>
+        <h2 #detailHeading tabindex="-1">{{detail.name}}</h2>
+        <p class="detail-density"><strong>{{measure(detail.density, 'kcal/g')}}</strong> · {{detail.family}}</p>
+        <div class="row">
+          <button type="button" class="secondary" (click)="edit(detail.food)">Edit food</button>
+          <button type="button" class="secondary" [attr.aria-label]="'Archive ' + detail.name"
+            [disabled]="busy" (click)="deleteFood(detail.food)">Archive</button>
+        </div>
+        <app-nutrition-radar [series]="radarSeries()"/>
+        <label class="food-comparison">Compare food
+          <select [ngModel]="otherId()" (ngModelChange)="otherId.set($event)">
+            <option [ngValue]="null">None</option>
+            @for (entry of compareChoices(); track entry.id) { <option [ngValue]="entry.id">{{entry.name}}</option> }
+          </select>
+        </label>
+        <div class="table-wrap food-readings">
+          <table>
+            <thead><tr>
+              <th scope="col">Nutrient</th><th scope="col">Per 100 g</th>
+              @if (detail.food.serving_g !== null) { <th scope="col">Per serving<br>{{measure(detail.food.serving_g, 'g', true)}}</th> }
+              @if (other(); as comparison) { <th scope="col">{{comparison.name}}<br>Per 100 g</th> }
+            </tr></thead>
+            <tbody>
+              @for (axis of axes; track axis.key) {
+                <tr><th scope="row">{{axis.label}}</th><td>{{measure(detail.values[axis.key], axis.unit, true)}}</td>
+                  @if (detail.food.serving_g !== null) {
+                    <td>{{measure(perServing(detail.values[axis.key], detail.food.serving_g), axis.unit, true)}}</td>
+                  }
+                  @if (other(); as comparison) { <td>{{measure(comparison.values[axis.key], axis.unit, true)}}</td> }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (detail.food.notes) { <h3>Notes</h3><p class="food-notes">{{detail.food.notes}}</p> }
+      </aside>
+    }
+  </div>
+}

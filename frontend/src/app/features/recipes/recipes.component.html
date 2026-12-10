@@ -1,0 +1,104 @@
+<div class="toolbar"><h1>Recipes</h1><button type="button" (click)="edit()">+ New recipe</button></div>
+@if (error) { <p class="error" role="alert">{{error}}</p> }
+
+@if (editing) {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <h2>{{id ? 'Edit' : 'New'}} recipe</h2>
+    <div class="form-grid">
+      <label>Name<input formControlName="name" required></label>
+      <label>Default portion (g)<input type="number" min="0.00000001" step="any" formControlName="default_portion_g"></label>
+    </div>
+    <label>Description<textarea formControlName="description"></textarea></label>
+    @for (item of ingredients(); track $index; let index = $index) {
+      <div class="row">
+        <label>Ingredient
+          <select [ngModel]="item.food_id" (ngModelChange)="updateIngredient(index, {food_id: $event})" [ngModelOptions]="{standalone: true}">
+            @if (!foodById().has(item.food_id)) { <option [ngValue]="item.food_id">Food #{{item.food_id}} (archived)</option> }
+            @for (food of foods(); track food.id) { <option [ngValue]="food.id">{{food.name}}</option> }
+          </select>
+        </label>
+        <label>Grams<input type="number" min="0.00000001" step="any" [ngModel]="item.quantity_g"
+          (ngModelChange)="updateIngredient(index, {quantity_g: $event})" [ngModelOptions]="{standalone: true}"></label>
+        <button type="button" class="secondary" (click)="remove(index)">Remove</button>
+      </div>
+    }
+    <div class="toolbar"><button type="button" class="secondary" (click)="add()" [disabled]="!foods().length">+ Ingredient</button></div>
+    @if (draftProfile(); as profile) {
+      <h3>Live recipe nutrition</h3>
+      <ng-container [ngTemplateOutlet]="composition" [ngTemplateOutletContext]="{ $implicit: profile, live: true }"/>
+    }
+    <label>Notes<textarea formControlName="notes"></textarea></label>
+    <div class="row">
+      <button type="submit" [disabled]="form.invalid || !validIngredients() || busy">Save recipe</button>
+      <button type="button" class="secondary" (click)="editing = false">Cancel</button>
+    </div>
+  </form>
+}
+
+@for (recipe of recipes(); track recipe.id) {
+  <section class="panel">
+    <div class="toolbar">
+      <h2>{{recipe.name}}</h2>
+      <div class="row">
+        <button type="button" class="secondary" [attr.aria-expanded]="selectedId() === recipe.id"
+          (click)="selectedId.set(selectedId() === recipe.id ? null : recipe.id)">{{selectedId() === recipe.id ? 'Hide nutrition' : 'View nutrition'}}</button>
+        <button type="button" class="secondary" (click)="edit(recipe)">Edit</button>
+        <button type="button" class="secondary" (click)="archive(recipe)">Archive</button>
+      </div>
+    </div>
+    @if (recipe.description) { <p>{{recipe.description}}</p> }
+    <app-metrics [values]="recipe.nutrition"/>
+    <p class="muted">Whole recipe · Default portion: {{recipe.default_portion_g | amount}} g · Portion kcal: {{recipe.portion?.['kcal'] | amount}}</p>
+    @if (recipe.id === selectedId()) {
+      @if (selectedProfile(); as profile) {
+        <ng-container [ngTemplateOutlet]="composition" [ngTemplateOutletContext]="{ $implicit: profile, live: false }"/>
+        <h3>Ingredients</h3>
+        <ul>
+          @for (item of recipe.ingredients; track $index) {
+            <li>{{profile.ingredients[$index].name}} · {{measure(item.quantity_g, 'g', true)}}</li>
+          }
+        </ul>
+        @if (recipe.notes) { <p>{{recipe.notes}}</p> }
+      }
+    }
+  </section>
+} @empty {
+  <div class="empty">No recipes yet. Add foods, then build your first trail meal.</div>
+}
+
+<ng-template #composition let-profile let-live="live">
+  @if (live) {
+    <div class="stats weight-summary">
+      <div class="stat"><span>Energy</span><strong>{{measure(profile.totals.kcal, 'kcal')}}</strong></div>
+      <div class="stat"><span>Edible weight</span><strong>{{measure(profile.edible, 'g')}}</strong></div>
+      <div class="stat"><span>Edible calorie density</span><strong>{{measure(profile.combined.density, 'kcal/g')}}</strong></div>
+    </div>
+  }
+  <div class="chart-grid">
+    <div class="panel">
+      <h3>Nutrient density</h3>
+      <app-nutrition-radar [series]="[profile.density]"/>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Nutrient</th><th scope="col">Per 100 g</th><th scope="col">Whole recipe</th></tr></thead>
+          <tbody>
+            @for (axis of axes; track axis.key) {
+              <tr><th scope="row">{{axis.label}}</th><td>{{measure(profile.density.values[axis.key], axis.unit, true)}}</td>
+                <td>{{measure(profile.totals[axis.key], axis.unit, true)}}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Macro composition</h3>
+      <app-macro-map [series]="profile.ingredients" [combined]="profile.combined" [inspectable]="true"/>
+      <ul class="chart-key" aria-label="Recipe map legend">
+        <li><span class="chart-swatch" style="background: #235e47"></span>Combined recipe</li>
+        <li><span class="chart-swatch" style="background: #677c98"></span>Ingredients</li>
+      </ul>
+      <app-macro-bar [values]="profile.totals"/>
+      <p class="muted">Packed weight is available for portions after packaging is recorded in a planner.</p>
+    </div>
+  </div>
+</ng-template>

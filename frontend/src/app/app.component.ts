@@ -15,5 +15,5 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 })
 export class AppComponent {
   readonly publicPath = new URL(inject(DOCUMENT).baseURI).pathname !== '/';
-  links = [['/', 'Trips'], ['/foods', 'Food library'], ['/recipes', 'Recipes'], ['/templates', 'Day templates'], ['/imports', 'Import'], ['/compare', 'Compare']];
+  links = [['/', 'Trips'], ['/foods', 'Food explorer'], ['/recipes', 'Recipes'], ['/templates', 'Day templates'], ['/imports', 'Import'], ['/compare', 'Compare']];
 }
